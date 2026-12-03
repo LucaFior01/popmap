@@ -12,5 +12,6 @@ Status values: **Proposed** (written, waiting for the owner's agreement), **Acce
 | [0004](0004-boundaries-source.md) | ISTAT boundary files | Accepted |
 | [0005](0005-municipal-crosswalk.md) | Municipal crosswalk: sources and weighting rule | Accepted |
 | [0006](0006-table-library.md) | Table library: pandas | Proposed |
+| [0007](0007-reconstruction-file-variant.md) | Reconstruction 2002–2019: read the per-municipality file variant | Proposed |
 
 All facts about external sources in these records were checked against the live sources on 3 December 2026. The raw responses were kept outside the repository; the queries are given in full so they can be re-run.
