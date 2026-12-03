@@ -21,3 +21,7 @@ This guide grows with the code. Modules not yet written are not listed.
 ## 4. Reading the reconstruction (2002–2019)
 
 **`istat/reconstruction.py`.** ISTAT revised the yearly population for 2002–2019 so it joins the census figures without a jump, and publishes it as one zip holding one small CSV per municipality (ADR 0007). Each CSV is a grid: ages down the side, years across the top, a `Totale` row at the bottom, repeated for males, females, Italians and foreigners. The reader takes only the first grid (everyone) and checks that its ages add up to its `Totale`, that the municipality code in the title matches the file name, and that every file covers the same years. One thing to remember when reading later modules: all files use a single, later municipality list. Mappano, created in 2017, has zeros before 2017, because its people were still counted in the municipalities it was carved out of.
+
+## 5. What changed since last time
+
+**`manifest.py`.** The published `manifest.json` lists every file the pipeline downloaded, with its checksum. `compare_downloads` puts last run's list next to this run's and reports what is new (a URL never seen, such as next year's file), revised (same URL, different checksum) or gone. The monthly scheduled run uses this to decide whether there is anything to rebuild.
