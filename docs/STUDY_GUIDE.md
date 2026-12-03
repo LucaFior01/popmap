@@ -13,3 +13,7 @@ This guide grows with the code. Modules not yet written are not listed.
 ## 2. Finding ISTAT's population files
 
 **`istat/demo_site.py`.** ISTAT publishes the population files on demo.istat.it, linked from two ordinary web pages. This module reads those pages like a browser would: it lists the years in the POS page's drop-down, opens the page for each year, and picks out the one link ending in `_it_Comuni.zip`. From the RIC page it picks the 2002–2018 reconstruction file. If a page stops looking as expected (no drop-down, no link, two candidate links) it raises `DiscoveryError` with a message saying so, rather than guessing. The tests run on trimmed copies of the real pages, saved in `tests/istat/fixtures/`.
+
+## 3. Reading the yearly population files (2019 onward)
+
+**`istat/posas.py`.** Turns one year's POSAS file into a table with one row per municipality: code, name and total population. The file has one row per municipality and age, plus a total row with age 999; only the total is kept. Before trusting the file, the reader checks that it is for the expected year, that the header is unchanged, that males plus females equal the total on every row, and that every municipality's ages add up to its total row. Any surprise raises `PosasFormatError`. It also records whether the year is a provisional estimate: ISTAT writes "(stima)" in the file's title, and the map will mark that year as provisional.
