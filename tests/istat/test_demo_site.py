@@ -53,7 +53,8 @@ def test_posas_url_fails_when_no_municipal_link():
 
 
 def test_reconstruction_url_ignores_the_other_files_on_the_page():
-    # The page also links SingolaArea-Comuni, provincial and regional files, and PDFs.
+    # The page also links Territorio-Comuni (same data, other layout), provincial and
+    # regional files, and PDFs.
     assert reconstruction_municipal_url(page("ric.html")) == (
-        "https://demo.istat.it/data/ricostruzione/PopolazioneEta-Territorio-Comuni.zip"
+        "https://demo.istat.it/data/ricostruzione/PopolazioneEta-SingolaArea-Comuni.zip"
     )
