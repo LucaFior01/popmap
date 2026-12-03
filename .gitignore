@@ -1,0 +1,16 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+
+# Raw downloads are a local cache and are never committed (SPEC section 3).
+data/raw/
+# Intermediate pipeline outputs, rebuilt by `popmap build`.
+data/interim/
+
+# Front end
+node_modules/
+site/dist/

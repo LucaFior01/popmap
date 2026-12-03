@@ -1,0 +1,49 @@
+[project]
+name = "popmap"
+version = "0.1.0"
+description = "Pipeline for an interactive map of Italian population change by region and province"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "httpx>=0.28",
+    "pandas>=2.2",
+    "pyarrow>=18",
+]
+
+[project.scripts]
+popmap = "popmap.cli:main"
+
+[dependency-groups]
+dev = [
+    "mypy>=1.13",
+    "pandas-stubs>=2.2",
+    "pytest>=8.3",
+    "ruff>=0.8",
+]
+
+[build-system]
+requires = ["uv_build>=0.12.3,<0.13.0"]
+build-backend = "uv_build"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+# Markdown is excluded: ruff would reformat code samples inside accepted ADRs.
+extend-exclude = ["*.md"]
+
+[tool.ruff.lint]
+# E/F: errors, I: import order, UP: modern syntax, B: likely bugs, ANN: type hints everywhere.
+select = ["E", "F", "I", "UP", "B", "ANN"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["ANN"]
+
+[tool.mypy]
+strict = true
+files = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# Tests that touch the network are opt-in: `uv run pytest -m network`.
+markers = ["network: test makes real requests to ISTAT or Eurostat"]
+addopts = "-m 'not network'"
