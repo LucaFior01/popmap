@@ -1,6 +1,6 @@
 # 0002. ISTAT population: bulk files as primary source, SDMX as cross-check
 
-Status: Accepted (4 December 2026), with the requirements added under "Requirements set on acceptance".
+Status: Accepted (4 December 2026), with the requirements added under "Requirements set on acceptance". The reconstruction file is amended by 0007: `PopolazioneEta-SingolaArea-Comuni.zip`, covering 2002–2019.
 
 ## Context
 

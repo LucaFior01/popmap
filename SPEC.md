@@ -1,8 +1,10 @@
 # Italian population change map: specification
 
-Version 1.1, 4 December 2026. Written for Claude Code. Read the whole file before writing any code.
+Version 1.2, 4 December 2026. Written for Claude Code. Read the whole file before writing any code.
 
 Changes in 1.1, after the data-source checks recorded in ADRs 0001–0005: population now comes from ISTAT bulk files, with SDMX as a cross-check (section 5.1). Sardinia's reform took effect on 1 January 2026, giving 110 provinces (section 4.2). The reference municipality list comes from SITUAS at a fixed date (section 4.1).
+
+Changes in 1.2: the reconstruction runs to 2019 and is read from the per-municipality file (ADR 0007, section 5.1).
 
 ## 0. How to work on this repo
 
@@ -96,11 +98,11 @@ Build a municipality crosswalk from ISTAT's records of territorial changes (SITU
 - Concept: resident population on 1 January, total, by municipality.
 - **Primary source: bulk files on `demo.istat.it`** (ADR 0002). The SDMX service cannot deliver the municipal table: the all-municipality request for one year timed out after 15 minutes, and the per-region request failed with a server error.
   - 2019 onward (permanent census): one file per year, `POSAS_<YYYY>_it_Comuni.zip`, linked from `https://demo.istat.it/app/?i=POS`.
-  - 2002 to 2018 (intercensal reconstruction): one file, `PopolazioneEta-Territorio-Comuni.zip`, linked from `https://demo.istat.it/app/?i=RIC`. It is coded on one later municipality list, not on each year's list.
+  - 2002 to 2019 (intercensal reconstruction): one file, `PopolazioneEta-SingolaArea-Comuni.zip`, linked from `https://demo.istat.it/app/?i=RIC` (ADR 0007). It is coded on one later municipality list (7,914 municipalities), not on each year's list. Its 2019 is used only to check the join with POSAS; the map uses POSAS for 2019.
 - The bulk downloads are fully automated. File URLs are discovered from the links on those pages, not hard-coded. Every file's URL, retrieval time, size and SHA-256 checksum go into the manifest. The scheduled run detects new yearly files and revised files (changed checksum).
 - **Cross-check: SDMX REST** at `https://esploradati.istat.it/SDMXWS`. Dataflows `22_289_DF_DCIS_POPRES1_24` (2019 onward) and `164_164_DF_DCIS_RICPOPRES2011_24` (2002–2019). Use it for a few single-municipality queries per run only. Limit of 5 queries per minute per IP, with a block of one to two days if exceeded.
 - The latest year is published as an estimate (flagged `e` in SDMX, "stima" in the bulk file). Carry the flag through to the front end.
-- The 2018/2019 join is between two methods. For Roma the two series give the same value on 1 January 2019, so a level jump is not expected. The pipeline checks this for every municipality. Flag the method change (section 6).
+- The 2018/2019 join is between two methods. For Roma the two series give the same value on 1 January 2019, so a level jump is not expected. The pipeline checks this for every municipality by comparing the two bulk files' 2019 values. Flag the method change (section 6).
 
 ### 5.2 Population: Eurostat (validation now, EU source later)
 

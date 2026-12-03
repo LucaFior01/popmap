@@ -1,6 +1,6 @@
 # 0007. Reconstruction 2002–2019: read the per-municipality file variant
 
-Status: Proposed (4 December 2026). If accepted, it amends the file named in 0002 (Bulk downloads, 2002–2018 reconstruction); everything else in 0002 stands.
+Status: Accepted (4 December 2026). It amends the file named in 0002 (Bulk downloads, 2002–2018 reconstruction); everything else in 0002 stands.
 
 ## Context
 
@@ -28,7 +28,7 @@ Findings:
 
 ## Choice
 
-Option 2 (proposed). Same data, a simpler and more checkable reader, and a 12% smaller download. Link discovery stays as in 0002: the URL is read from the RIC page by matching the file name `PopolazioneEta-SingolaArea-Comuni.zip`.
+Option 2. Same data, a simpler and more checkable reader, and a 12% smaller download. Link discovery stays as in 0002: the URL is read from the RIC page by matching the file name `PopolazioneEta-SingolaArea-Comuni.zip`.
 
 ## Consequences
 

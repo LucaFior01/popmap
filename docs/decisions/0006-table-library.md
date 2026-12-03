@@ -1,6 +1,6 @@
 # 0006. Table library: pandas
 
-Status: Proposed (4 December 2026). SPEC section 3 leaves this choice to the implementer.
+Status: Accepted (4 December 2026). SPEC section 3 leaves this choice to the implementer.
 
 ## Context
 
