@@ -1,6 +1,6 @@
 # 0001. Geography model: reference geography and unit identifiers
 
-Status: Proposed (3 December 2026)
+Status: Accepted (4 December 2026), as proposed.
 
 ## Context
 

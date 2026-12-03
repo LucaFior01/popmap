@@ -1,6 +1,6 @@
 # 0004. ISTAT boundary files
 
-Status: Proposed (3 December 2026)
+Status: Accepted (4 December 2026), as proposed.
 
 ## Context
 

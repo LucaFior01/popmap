@@ -6,10 +6,10 @@ Status values: **Proposed** (written, waiting for the owner's agreement), **Acce
 
 | # | Title | Status |
 |---|-------|--------|
-| [0001](0001-geography-model.md) | Geography model: reference geography and unit identifiers | Proposed |
+| [0001](0001-geography-model.md) | Geography model: reference geography and unit identifiers | Accepted |
 | [0002](0002-istat-population-source.md) | ISTAT population: bulk files as primary source, SDMX as cross-check | Accepted |
 | [0003](0003-eurostat-validation-source.md) | Eurostat NUTS 3 population as a validation source | Accepted |
-| [0004](0004-boundaries-source.md) | ISTAT boundary files | Proposed |
+| [0004](0004-boundaries-source.md) | ISTAT boundary files | Accepted |
 | [0005](0005-municipal-crosswalk.md) | Municipal crosswalk: sources and weighting rule | Accepted |
 
 All facts about external sources in these records were checked against the live sources on 3 December 2026. The raw responses were kept outside the repository; the queries are given in full so they can be re-run.
