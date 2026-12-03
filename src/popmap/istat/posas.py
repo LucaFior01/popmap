@@ -1,14 +1,17 @@
 """Read ISTAT's yearly POSAS file: resident population on 1 January by municipality.
 
 POSAS ("popolazione per sesso, età e stato civile") is published from 2019 on,
-one zip per year (ADR 0002). Layout of the CSV inside, checked on the 2026
-file:
+one zip per year (ADR 0002). Layout of the CSV inside, checked on every file
+from 2019 to 2026:
 
 - UTF-8 with a byte-order mark, semicolon-separated, codes and names quoted.
-- Line 1: a title, "Popolazione residente per età e sesso al 1° gennaio 2026
-  (stima)". "(stima)" marks a provisional estimate.
-- Line 2: the header "Codice comune";"Comune";"Età";"Totale maschi";
-  "Totale femmine";"Totale".
+- Line 1: a title, for example "Popolazione residente per età, sesso e stato
+  civile al 1° gennaio 2025". "(stima)" at the end marks a provisional
+  estimate (2026).
+- Line 2: the header. It starts "Codice comune";"Comune";"Età" and contains
+  "Totale maschi", "Totale femmine" and "Totale". 2019-2025 also have 14
+  marital-status columns (some empty); 2026 has none, because marital status
+  was still being validated. Columns are therefore found by name.
 - One row per municipality and single year of age 0 to 100, plus a row with
   age 999 that holds the municipality's total.
 - Optional note lines at the end ("Nota: ...").
@@ -25,7 +28,16 @@ from dataclasses import dataclass
 
 import pandas as pd
 
-EXPECTED_HEADER = ["Codice comune", "Comune", "Età", "Totale maschi", "Totale femmine", "Totale"]
+FIRST_COLUMNS = ["Codice comune", "Comune", "Età"]
+# The columns kept, found by name, and their short names in this module.
+NEEDED_COLUMNS = {
+    "Codice comune": "code",
+    "Comune": "name",
+    "Età": "age",
+    "Totale maschi": "males",
+    "Totale femmine": "females",
+    "Totale": "total",
+}
 TOTAL_AGE = 999  # the age code ISTAT uses for the all-ages row
 AGES = set(range(0, 101))
 TITLE = re.compile(r"al 1° gennaio (\d{4})(\s*\(stima\))?")
@@ -84,22 +96,24 @@ def parse_posas_csv(text: str, expected_year: int) -> PosasYear:
     if year != expected_year:
         raise PosasFormatError(f"Expected the file for {expected_year}, the title says {year}")
 
-    if rows[1] != EXPECTED_HEADER:
-        raise PosasFormatError(f"Unexpected header: {rows[1]}")
+    header = rows[1]
+    missing = [column for column in NEEDED_COLUMNS if header.count(column) != 1]
+    if header[:3] != FIRST_COLUMNS or missing:
+        raise PosasFormatError(f"Unexpected header {header}; missing or repeated: {missing}")
 
     data: list[list[str]] = []
     notes: list[str] = []
     for line_number, row in enumerate(rows[2:], start=3):
         if not row:
             continue
-        if len(row) == len(EXPECTED_HEADER) and not notes:
+        if len(row) == len(header) and not notes:
             data.append(row)
         elif len(row) == 1 and row[0].startswith("Nota"):
             notes.append(row[0])
         else:
             raise PosasFormatError(f"Line {line_number} is not a data row or a note: {row}")
 
-    table = pd.DataFrame(data, columns=["code", "name", "age", "males", "females", "total"])
+    table = pd.DataFrame(data, columns=header)[list(NEEDED_COLUMNS)].rename(columns=NEEDED_COLUMNS)
     for column in ["age", "males", "females", "total"]:
         table[column] = table[column].astype("int64")
 

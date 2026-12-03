@@ -11,7 +11,7 @@ dependencies = [
 ]
 
 [project.scripts]
-popmap = "popmap.cli:main"
+popmap = "popmap.cli:entry_point"
 
 [dependency-groups]
 dev = [
