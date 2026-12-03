@@ -20,10 +20,15 @@ December 2026):
 Only the first block (all citizens, both sexes) is read. Its age rows are
 checked against its `Totale` row.
 
-All files use one municipality list, from after 2017 and before 2026, not
-each year's own list (ADR 0002): Mappano, created in 2017, has a file with
-zeros before then. The crosswalk (ADR 0005) maps that list to the reference
-geography once, for all reconstruction years.
+All files use one municipality list, not each year's own list (ADR 0002):
+Mappano, created in 2017, has a file with zeros before then. That list is
+exactly the 1 January 2020 one: its 7,914 codes are the same set as in the
+POSAS 2020 file (checked on the first full run, 4 December 2026). The
+crosswalk (ADR 0005) therefore maps all reconstruction years from the
+1 January 2020 list to the reference geography in one go.
+
+Its 2019 national total (59,816,673) equals the POSAS 2019 total, although
+POSAS 2019 uses the 7,954 municipalities of 1 January 2019.
 """
 
 import io
