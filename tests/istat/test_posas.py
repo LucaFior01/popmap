@@ -1,4 +1,7 @@
-"""Tests for the POSAS reader, on a real excerpt of the 2026 file (Torino and Zungri)."""
+"""Tests for the POSAS reader, on real excerpts (Torino and Zungri) of two layouts.
+
+2026 has 6 columns; 2019-2025 have 20, with marital status (see the module docstring).
+"""
 
 import io
 import zipfile
@@ -9,6 +12,7 @@ import pytest
 from popmap.istat.posas import PosasFormatError, parse_posas_csv, read_posas_zip
 
 EXCERPT = Path(__file__).parent / "fixtures" / "POSAS_2026_excerpt.csv"
+EXCERPT_2025 = Path(__file__).parent / "fixtures" / "POSAS_2025_excerpt.csv"
 
 
 def excerpt_text() -> str:
@@ -21,6 +25,18 @@ def test_reads_municipal_totals():
         {"municipality_code": "001272", "municipality_name": "Torino", "population": 855654},
         {"municipality_code": "102050", "municipality_name": "Zungri", "population": 1793},
     ]
+
+
+def test_reads_the_wider_layout_with_marital_status():
+    result = parse_posas_csv(EXCERPT_2025.read_bytes().decode("utf-8-sig"), 2025)
+    assert dict(
+        zip(result.table["municipality_code"], result.table["population"], strict=True)
+    ) == {
+        "001272": 853196,
+        "102050": 1817,
+    }
+    assert not result.is_estimate
+    assert result.notes == []
 
 
 def test_order_by_name_differs_from_order_by_code():
@@ -67,7 +83,7 @@ def test_wrong_year_is_refused():
 
 def test_changed_header_is_refused():
     text = excerpt_text().replace('"Totale femmine"', '"Femmine"')
-    with pytest.raises(PosasFormatError, match="Unexpected header"):
+    with pytest.raises(PosasFormatError, match="Totale femmine"):
         parse_posas_csv(text, 2026)
 
 
