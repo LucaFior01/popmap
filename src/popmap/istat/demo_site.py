@@ -11,8 +11,9 @@ Two pages matter (checked 4 December 2026):
   drop-down (`<select id="a0" name="a">`) lists the years on offer; the page
   for one year (`?i=POS&a=<year>`) links that year's all-municipality file,
   whose name ends in `_it_Comuni.zip`.
-- `app/?i=RIC`: the 2002-2018 intercensal reconstruction. It links one
-  all-municipality file, `PopolazioneEta-Territorio-Comuni.zip`.
+- `app/?i=RIC`: the 2002-2019 intercensal reconstruction. It links two
+  all-municipality files with the same numbers; ADR 0007 picks
+  `PopolazioneEta-SingolaArea-Comuni.zip`, one small CSV per municipality.
 
 The functions that read HTML are pure (text in, values out) so they can be
 tested on saved copies of the pages.
@@ -30,7 +31,7 @@ RIC_PAGE_URL = "https://demo.istat.it/app/?i=RIC"
 YEAR_SELECT_ID = "a0"
 
 POSAS_MUNICIPAL_FILE = re.compile(r"POSAS_(\d{4})_it_Comuni\.zip$")
-RECONSTRUCTION_MUNICIPAL_FILE = re.compile(r"PopolazioneEta-Territorio-Comuni\.zip$")
+RECONSTRUCTION_MUNICIPAL_FILE = re.compile(r"PopolazioneEta-SingolaArea-Comuni\.zip$")
 
 
 class DiscoveryError(RuntimeError):
@@ -117,7 +118,7 @@ def posas_municipal_url(year_html: str, page_url: str, year: int) -> str:
 
 
 def reconstruction_municipal_url(ric_html: str) -> str:
-    """Return the URL of the all-municipality 2002-2018 reconstruction file."""
+    """Return the URL of the all-municipality 2002-2019 reconstruction file (ADR 0007)."""
     return _single_link(
         ric_html, RIC_PAGE_URL, RECONSTRUCTION_MUNICIPAL_FILE, "the municipal reconstruction file"
     )
