@@ -13,6 +13,7 @@ from pathlib import Path
 from popmap.adapter import GeographyAdapter
 from popmap.build_crosswalk import build_crosswalk
 from popmap.crosswalk import CrosswalkError
+from popmap.eurostat import EurostatFormatError
 from popmap.fetch_boundaries import fetch_boundaries
 from popmap.fetch_population import fetch_population
 from popmap.harmonise import HarmoniseError, harmonise
@@ -27,6 +28,7 @@ from popmap.istat.sdmx_check import CrossCheckMismatchError
 from popmap.istat.situas import SITUAS_URL, SituasFormatError
 from popmap.manifest import compare_downloads, load_previous_downloads
 from popmap.raw_cache import DownloadRecord
+from popmap.validate import ValidationError, validate
 
 RAW_DIR = Path("data/raw")
 INTERIM_DIR = Path("data/interim")
@@ -48,7 +50,13 @@ SOURCE_PROBLEMS = (
     SardiniaCodesError,
 )
 # Failures of the pipeline's own checks, or a step run before the ones it needs.
-PIPELINE_PROBLEMS = (*SOURCE_PROBLEMS, HarmoniseError, FileNotFoundError)
+PIPELINE_PROBLEMS = (
+    *SOURCE_PROBLEMS,
+    HarmoniseError,
+    ValidationError,
+    EurostatFormatError,
+    FileNotFoundError,
+)
 
 
 def run_fetch_population() -> int:
@@ -124,6 +132,15 @@ def run_harmonise() -> int:
     return 0
 
 
+def run_validate() -> int:
+    """Run every check on the harmonised data and print one line per check."""
+    report = validate(ThrottledClient(), RAW_DIR, INTERIM_DIR)
+    when = f"Eurostat {report.eurostat_years}, updated {report.eurostat_updated}"
+    print(f"Validation passed ({when}):")
+    print(report.summary())
+    return 0
+
+
 # name -> (function, help); in pipeline order (SPEC section 7).
 COMMANDS: dict[str, tuple[Callable[[], int], str]] = {
     "fetch-population": (
@@ -141,6 +158,10 @@ COMMANDS: dict[str, tuple[Callable[[], int], str]] = {
     "harmonise": (
         run_harmonise,
         "put every year on the reference geography (needs the three steps above)",
+    ),
+    "validate": (
+        run_validate,
+        "check the harmonised data, including against Eurostat (needs harmonise)",
     ),
 }
 
