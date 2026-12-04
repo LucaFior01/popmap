@@ -50,7 +50,10 @@ MUNICIPALITY_COLUMNS = {
     "COMUNE": "name",
     "COD_UTS": "uts",
     "COD_REG": "region",
+    "COM_NUTS2_2024": "nuts2",  # the NUTS version is in the column name: a new one fails loudly
+    "COM_NUTS3_2024": "nuts3",
 }
+NUTS_VERSION = "2024"
 
 
 class SituasFormatError(ValueError):
@@ -101,7 +104,10 @@ def parse_events(text: str) -> pd.DataFrame:
 
 
 def parse_municipalities(text: str) -> pd.DataFrame:
-    """Read report 61 into a table sorted by code: `code`, `name`, `uts`, `region`."""
+    """Read report 61 into a table sorted by code.
+
+    Columns: `code`, `name`, `uts`, `region`, `nuts2`, `nuts3` (NUTS 2024).
+    """
     table = _rows(text, MUNICIPALITIES_REPORT, MUNICIPALITY_COLUMNS)
     duplicated = table.loc[table["code"].duplicated(), "code"]
     if len(duplicated):

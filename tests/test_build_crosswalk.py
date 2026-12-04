@@ -30,7 +30,14 @@ EVENTS_JSON = (FIXTURES / "situas_129_excerpt.json").read_bytes()
 
 def municipalities_json(codes: set[str]) -> bytes:
     rows = [
-        {"PRO_COM_T": code, "COMUNE": f"Comune {code}", "COD_UTS": code[:3], "COD_REG": "01"}
+        {
+            "PRO_COM_T": code,
+            "COMUNE": f"Comune {code}",
+            "COD_UTS": code[:3],
+            "COD_REG": "01",
+            "COM_NUTS2_2024": "ITC1",
+            "COM_NUTS3_2024": "ITC11",
+        }
         for code in codes
     ]
     return json.dumps({"resultset": rows}).encode()

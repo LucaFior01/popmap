@@ -11,7 +11,8 @@ What it does, in order (SPEC section 7):
    pairs are exactly SITUAS's Sardinian recodes of that day (ADR 0005).
 5. Build the crosswalk (`crosswalk.py`): follow every code's events forward
    to the reference date, ignoring later events.
-6. Write `crosswalk.parquet`, a report (events left out because they come
+6. Write `crosswalk.parquet`, report 61 as `reference_municipalities.parquet`
+   (for its NUTS 2024 codes), a report (events left out because they come
    after the reference date, and partial transfers that cross a UTS
    boundary, ADR 0005) and the download records, to `data/interim/`.
 
@@ -37,6 +38,7 @@ from popmap.raw_cache import CachedFile, store, utc_now_iso
 
 CROSSWALK_TABLE = "crosswalk.parquet"
 CROSSWALK_REPORT = "crosswalk_report.json"
+REFERENCE_MUNICIPALITIES = "reference_municipalities.parquet"  # SITUAS report 61
 DOWNLOADS_LIST = "crosswalk_downloads.json"
 
 
@@ -91,7 +93,8 @@ def build_crosswalk(
         url = situas.report_url(report_id, date)
         downloads.append(store(client.get(url).content, url, cache_dir, now()))
     events = situas.parse_events(downloads[0].path.read_text(encoding="utf-8"))
-    listed = set(situas.parse_municipalities(downloads[1].path.read_text(encoding="utf-8"))["code"])
+    municipalities = situas.parse_municipalities(downloads[1].path.read_text(encoding="utf-8"))
+    listed = set(municipalities["code"])
 
     mapped = boundary_codes(interim_dir)
     if listed != mapped:
@@ -113,6 +116,7 @@ def build_crosswalk(
 
     interim_dir.mkdir(parents=True, exist_ok=True)
     crosswalk.to_parquet(interim_dir / CROSSWALK_TABLE, index=False)
+    municipalities.to_parquet(interim_dir / REFERENCE_MUNICIPALITIES, index=False)
     (interim_dir / CROSSWALK_REPORT).write_text(
         json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
     )
