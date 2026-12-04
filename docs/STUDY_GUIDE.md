@@ -28,7 +28,9 @@ This guide grows with the code. Modules not yet written are not listed.
 
 ## 6. Pipeline step 1: `fetch_population`
 
-**`fetch_population.py`.** Puts sections 1–4 together. It downloads every POSAS year on offer and the reconstruction, reads and checks them all, and only then writes three files to `data/interim/`: `population_posas.parquet` (one row per municipality and year from 2019, each year on its own municipality list, with an `is_estimate` column), `population_reconstruction.parquet` (2002–2019, all on the 1 January 2020 list) and `population_downloads.json` (the manifest records). Writing nothing until everything has succeeded is what keeps the last good data when ISTAT is unreachable. Run it with `uv run popmap fetch-population`; it takes about five minutes because of the throttle. `cli.py` turns source problems into a one-paragraph error and exit code 1.
+**`istat/sdmx_check.py`.** A second opinion. ISTAT also serves its database through SDMX, a query service that is slow and sometimes does not answer. Two queries ask it for Roma's whole series in both dataflows, and every year is compared with the bulk files, including the "estimate" flag. If SDMX does not answer, the check is skipped and the run says so. If it answers with different numbers, the run fails (ADR 0008).
+
+**`fetch_population.py`.** Puts sections 1–4 together. It downloads every POSAS year on offer and the reconstruction, reads and checks them all, runs the SDMX cross-check, and only then writes four files to `data/interim/`: `population_posas.parquet` (one row per municipality and year from 2019, each year on its own municipality list, with an `is_estimate` column), `population_reconstruction.parquet` (2002–2019, all on the 1 January 2020 list) `population_downloads.json` (the manifest records) and `population_sdmx_check.json` (the cross-check report). Writing nothing until everything has succeeded is what keeps the last good data when ISTAT is unreachable. Run it with `uv run popmap fetch-population`; it takes about five minutes because of the throttle. `cli.py` turns source problems into a one-paragraph error and exit code 1.
 
 ## 7. Reading the boundaries
 

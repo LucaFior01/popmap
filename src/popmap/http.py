@@ -29,6 +29,10 @@ class SourceUnavailableError(RuntimeError):
     """
 
 
+class RateLimitedError(SourceUnavailableError):
+    """The source answered HTTP 429: stop sending it requests for this run."""
+
+
 @dataclass
 class ThrottledClient:
     """An HTTP client that spaces out requests and retries transient failures.
@@ -47,15 +51,25 @@ class ThrottledClient:
     clock: Callable[[], float] = time.monotonic
     _last_request_at: float | None = field(default=None, init=False)
 
-    def get(self, url: str) -> httpx.Response:
-        """GET `url` and return the successful response, or raise `SourceUnavailableError`."""
+    def get(
+        self,
+        url: str,
+        headers: dict[str, str] | None = None,
+        max_attempts: int | None = None,
+    ) -> httpx.Response:
+        """GET `url` and return the successful response, or raise `SourceUnavailableError`.
+
+        `headers` are sent in addition to the User-Agent. `max_attempts`
+        overrides the client's default for this request only.
+        """
+        attempts = self.max_attempts if max_attempts is None else max_attempts
         with httpx.Client(
             transport=self.transport,
             timeout=self.timeout_s,
             follow_redirects=True,
-            headers={"User-Agent": USER_AGENT},
+            headers={"User-Agent": USER_AGENT, **(headers or {})},
         ) as client:
-            for attempt in range(1, self.max_attempts + 1):
+            for attempt in range(1, attempts + 1):
                 self._wait_for_turn()
                 try:
                     response = client.get(url)
@@ -63,7 +77,7 @@ class ThrottledClient:
                     problem = f"{type(error).__name__}: {error}"
                 else:
                     if response.status_code == 429:
-                        raise SourceUnavailableError(
+                        raise RateLimitedError(
                             f"{url} answered 429 Too Many Requests. The rate limit is used up, "
                             "possibly by other users of the same IP address (GitHub Actions "
                             "runners share IPs). Keep the last good data and try again in a day "
@@ -74,7 +88,7 @@ class ThrottledClient:
                     problem = f"HTTP {response.status_code}"
                     if response.status_code not in RETRYABLE_STATUS:
                         break
-                if attempt < self.max_attempts:
+                if attempt < attempts:
                     # 30 s, 60 s, 120 s: give an overloaded server time to recover.
                     self.sleep(self.backoff_base_s * 2 ** (attempt - 1))
         raise SourceUnavailableError(

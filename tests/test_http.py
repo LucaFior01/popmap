@@ -1,7 +1,7 @@
 import httpx
 import pytest
 
-from popmap.http import USER_AGENT, SourceUnavailableError, ThrottledClient
+from popmap.http import USER_AGENT, RateLimitedError, SourceUnavailableError, ThrottledClient
 
 
 class FakeTime:
@@ -70,7 +70,7 @@ def test_gives_up_after_max_attempts():
 def test_429_stops_immediately_without_retrying():
     t = FakeTime()
     client, requested = make_client([429, 200], t)
-    with pytest.raises(SourceUnavailableError, match="429"):
+    with pytest.raises(RateLimitedError, match="429"):
         client.get("https://example.org/a")
     assert len(requested) == 1
 
@@ -97,3 +97,17 @@ def test_network_errors_are_retried():
     client = ThrottledClient(transport=httpx.MockTransport(handler), sleep=t.sleep, clock=t.clock)
     assert client.get("https://example.org/a").status_code == 200
     assert calls == 2
+
+
+def test_per_request_attempts_and_headers():
+    t = FakeTime()
+    seen: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request.headers["Accept"])
+        return httpx.Response(503)
+
+    client = ThrottledClient(transport=httpx.MockTransport(handler), sleep=t.sleep, clock=t.clock)
+    with pytest.raises(SourceUnavailableError, match="1 attempt"):
+        client.get("https://example.org/a", headers={"Accept": "text/csv"}, max_attempts=1)
+    assert seen == ["text/csv"]
