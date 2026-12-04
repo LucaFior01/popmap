@@ -17,5 +17,7 @@ Status values: **Proposed** (written, waiting for the owner's agreement), **Acce
 | [0009](0009-boundary-area-tolerance.md) | Boundary layer check: area tolerance 0.2% | Accepted |
 | [0010](0010-eurostat-check-boundary-transfers.md) | Eurostat check: transfers between provinces that Eurostat does not back-cast | Accepted |
 | [0011](0011-export-files-and-simplification.md) | Site data files and TopoJSON simplification (15%) | Accepted |
+| [0012](0012-non-contiguous-cartogram.md) | Cartogram: non-contiguous, scaled about each unit's centroid | Accepted |
+| [0013](0013-front-end-design.md) | Front end: plain TypeScript and D3, colour scale, "relative to Italy" | Accepted |
 
 All facts about external sources in these records were checked against the live sources on 3 December 2026. The raw responses were kept outside the repository; the queries are given in full so they can be re-run.

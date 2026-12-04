@@ -1,0 +1,11 @@
+{
+  "_comment": "Common English names of Italian regions, by ISTAT region code (SPEC section 8.5). Regions without a common English name keep their official Italian name and are not listed.",
+  "01": "Piedmont",
+  "02": "Aosta Valley",
+  "03": "Lombardy",
+  "04": "Trentino-South Tyrol",
+  "09": "Tuscany",
+  "16": "Apulia",
+  "19": "Sicily",
+  "20": "Sardinia"
+}
