@@ -12,6 +12,7 @@ from popmap.http import ThrottledClient
 from popmap.istat.adapter import IstatAdapter
 from popmap.validate import (
     REPORT,
+    Transfer,
     ValidationError,
     check_eurostat_provinces,
     check_eurostat_sardinia,
@@ -108,6 +109,38 @@ def test_sardinia_is_compared_as_a_region_and_its_provinces_are_listed_as_exclud
     assert result.passed
     assert {"excluded_province": {"code": "318", "name": "Cagliari"}} in result.details
     assert not check_eurostat_sardinia(table(), UNITS, eurostat(sardinia=310), YEARS).passed
+
+
+# Municipality 001002 moved from ITC12 to ITC11; Eurostat counts it in ITC12 until 2025.
+MOVE = Transfer("B", ("001002",), "ITC12", "ITC11", 2025)
+
+
+def test_listed_transfer_is_moved_before_comparing():
+    # The pipeline has B (400 people) in Torino; Eurostat still in ITC12.
+    values = eurostat(torino=600)
+    result = check_eurostat_provinces(table(), UNITS, values, YEARS, [MOVE])
+    assert result.passed
+    [adjustment] = [d["adjustment"] for d in result.details if "adjustment" in d]
+    assert adjustment == {
+        "transfer": "B",
+        "from": "ITC12",
+        "to": "ITC11",
+        "year": 2025,
+        "people_moved": 400,
+    }
+    # Without the listed transfer, the gap fails.
+    assert not check_eurostat_provinces(table(), UNITS, values, YEARS, []).passed
+
+
+def test_listed_transfer_that_eurostat_back_casts_fails():
+    # Eurostat already counts B in Torino: moving it again opens a gap.
+    result = check_eurostat_provinces(table(), UNITS, eurostat(), YEARS, [MOVE])
+    assert not result.passed
+
+
+def test_transfer_after_its_last_year_is_not_adjusted():
+    late = Transfer("B", ("001002",), "ITC12", "ITC11", 2024)
+    assert check_eurostat_provinces(table(), UNITS, eurostat(), YEARS, [late]).passed
 
 
 def eurostat_client(torino_2021: int) -> ThrottledClient:
