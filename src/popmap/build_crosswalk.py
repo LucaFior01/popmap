@@ -7,15 +7,17 @@ What it does, in order (SPEC section 7):
    61 (the municipalities in force on the reference date), into the raw cache.
 3. Check that report 61 lists exactly the municipalities of the boundary
    file: the map and the data must be on the same units.
-4. Build the crosswalk (`crosswalk.py`): follow every code's events forward
+4. Download ISTAT's Sardinian code file and check that its 377 old-to-new
+   pairs are exactly SITUAS's Sardinian recodes of that day (ADR 0005).
+5. Build the crosswalk (`crosswalk.py`): follow every code's events forward
    to the reference date, ignoring later events.
-5. Write `crosswalk.parquet`, a report (events left out because they come
+6. Write `crosswalk.parquet`, a report (events left out because they come
    after the reference date, and partial transfers that cross a UTS
    boundary, ADR 0005) and the download records, to `data/interim/`.
 
 As in the other steps, nothing is written until everything has succeeded.
-Two requests to SITUAS, a third ISTAT host whose limits are unknown, so the
-same 15-second throttle applies.
+Two requests to SITUAS, a third ISTAT host whose limits are unknown, and
+two to istat.it, all through the same 15-second throttle.
 """
 
 import json
@@ -29,7 +31,7 @@ import pandas as pd
 from popmap.crosswalk import CrosswalkError, cross_uts_partial_transfers, crosswalk_from_events
 from popmap.fetch_boundaries import LAYER_FILES, REFERENCE
 from popmap.http import ThrottledClient
-from popmap.istat import situas
+from popmap.istat import sardinia_codes, situas
 from popmap.manifest import downloads_to_json
 from popmap.raw_cache import CachedFile, store, utc_now_iso
 
@@ -99,8 +101,15 @@ def build_crosswalk(
             f"only in the boundaries {sorted(mapped - listed)[:5]}"
         )
 
+    page = client.get(sardinia_codes.CODES_PAGE_URL).text
+    url = sardinia_codes.sardinia_file_url(page)
+    downloads.append(store(client.get(url).content, url, cache_dir, now()))
+    effective, pairs = sardinia_codes.read_sardinia_zip(downloads[2].path.read_bytes())
+    checked = sardinia_codes.check_against_events(effective, pairs, events)
+
     crosswalk = crosswalk_from_events(events, listed, date)
     report = build_report(events, crosswalk, date)
+    report["sardinia_code_pairs_checked"] = checked
 
     interim_dir.mkdir(parents=True, exist_ok=True)
     crosswalk.to_parquet(interim_dir / CROSSWALK_TABLE, index=False)

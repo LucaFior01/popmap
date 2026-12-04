@@ -1,6 +1,8 @@
 """Tests for the build_crosswalk step, against a fake SITUAS serving the real event excerpt."""
 
+import io
 import json
+import zipfile
 from pathlib import Path
 
 import geopandas as gpd
@@ -18,6 +20,7 @@ from popmap.build_crosswalk import (
 from popmap.crosswalk import CrosswalkError
 from popmap.fetch_boundaries import LAYER_FILES, REFERENCE
 from popmap.http import ThrottledClient
+from popmap.istat.sardinia_codes import CODES_PAGE_URL, SardiniaCodesError
 from popmap.istat.situas import report_url
 from tests.test_crosswalk import FIXTURES
 from tests.test_crosswalk import REFERENCE as REFERENCE_CODES
@@ -51,10 +54,44 @@ def client_for(site: dict[str, bytes], requested: list[str]) -> ThrottledClient:
     return ThrottledClient(transport=httpx.MockTransport(handler), sleep=lambda _: None)
 
 
-SITE = {
-    report_url(129, "2026-01-01"): EVENTS_JSON,
-    report_url(61, "2026-01-01"): municipalities_json(REFERENCE_CODES),
-}
+SARDINIA_URL = (
+    "https://www.istat.it/wp-content/uploads/2024/09/"
+    "Codici-statistici-e-denominazioni-delle-unita-amministrative-della-Sardegna.zip"
+)
+# The Sardinian recodes of 1 January 2026 in the event excerpt.
+EXCERPT_PAIRS = [
+    ("090001", "113001"),
+    ("090064", "112050"),
+    ("090091", "113009"),
+    ("091073", "114043"),
+]
+
+
+def sardinia_zip(pairs: list[tuple[str, str]]) -> bytes:
+    """A Sardinian code file laid out like the real one, holding `pairs`."""
+    lines = [
+        "Codici statistici [...] della Sardegna. In vigore dal 1° gennaio 2026;;;;;;",
+        '"Denominazione Provincia/\nCittà metropolitana";"Codice Provincia/\nCittà metropolitana";'
+        "Codice Comune;Denominazione Comune;Codice Comune precedente;"
+        '"Codice Provincia/\nCittà metropolitana precedente";"Denominazione precedente"',
+    ]
+    lines += [f"X;{new[:3]};{new};Comune {new};{old};{old[:3]};Y" for old, new in pairs]
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        archive.writestr("Sardegna/Elenco.csv", "\r\n".join(lines).encode("cp1252"))
+    return buffer.getvalue()
+
+
+def site(pairs: list[tuple[str, str]] = EXCERPT_PAIRS) -> dict[str, bytes]:
+    return {
+        report_url(129, "2026-01-01"): EVENTS_JSON,
+        report_url(61, "2026-01-01"): municipalities_json(REFERENCE_CODES),
+        CODES_PAGE_URL: f'<html><a href="{SARDINIA_URL}">Sardegna</a></html>'.encode(),
+        SARDINIA_URL: sardinia_zip(pairs),
+    }
+
+
+SITE = site()
 
 
 def test_builds_and_writes_the_crosswalk_and_report(tmp_path):
@@ -71,7 +108,17 @@ def test_builds_and_writes_the_crosswalk_and_report(tmp_path):
     later = {(e["date"], e["name"]) for e in report["events_after_reference_date"]}
     assert ("2026-02-21", "Castegnero") in later
     assert {e["name"] for e in report["cross_uts_partial_transfers"]} == {"Posada", "Budoni"}
-    assert len(json.loads((interim / DOWNLOADS_LIST).read_text())) == 2
+    assert report["sardinia_code_pairs_checked"] == 4
+    assert len(json.loads((interim / DOWNLOADS_LIST).read_text())) == 3
+
+
+def test_sardinian_code_file_must_agree_with_situas(tmp_path):
+    interim = tmp_path / "interim"
+    prepare_interim(interim, REFERENCE_CODES)
+    wrong = [*EXCERPT_PAIRS[:3], ("091073", "114044")]
+    with pytest.raises(SardiniaCodesError, match="disagree"):
+        build_crosswalk(client_for(site(wrong), []), tmp_path / "raw", interim)
+    assert not (interim / CROSSWALK_TABLE).exists()
 
 
 def test_situas_list_must_match_the_boundaries(tmp_path):
