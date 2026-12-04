@@ -15,6 +15,6 @@ Status values: **Proposed** (written, waiting for the owner's agreement), **Acce
 | [0007](0007-reconstruction-file-variant.md) | Reconstruction 2002–2019: read the per-municipality file variant | Accepted |
 | [0008](0008-sdmx-cross-check.md) | SDMX cross-check: plain httpx; a timeout skips the check | Accepted |
 | [0009](0009-boundary-area-tolerance.md) | Boundary layer check: area tolerance 0.2% | Accepted |
-| [0010](0010-eurostat-check-boundary-transfers.md) | Eurostat check: transfers between provinces that Eurostat does not back-cast | Proposed |
+| [0010](0010-eurostat-check-boundary-transfers.md) | Eurostat check: transfers between provinces that Eurostat does not back-cast | Accepted |
 
 All facts about external sources in these records were checked against the live sources on 3 December 2026. The raw responses were kept outside the repository; the queries are given in full so they can be re-run.

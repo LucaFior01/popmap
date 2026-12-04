@@ -1,6 +1,6 @@
 # 0010. Eurostat check: transfers between provinces that Eurostat does not back-cast
 
-Status: Proposed (4 December 2026). Needs the owner's decision: the validation step fails on the real data until then.
+Status: Accepted (4 December 2026), option 1. The owner accepted it together with every proposal made while completing the PoC.
 
 ## Context
 

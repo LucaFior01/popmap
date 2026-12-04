@@ -10,6 +10,8 @@ Checks on the real data, each reported with its details:
   its own (ADR 0003), so the Eurostat comparison is like for like.
 - `eurostat_provinces`: every province outside Sardinia against its NUTS 3
   region, for every year from 2002 to Eurostat's latest, within 0.1% (ADR 0003).
+  Eurostat's values are first adjusted for the transfers in `TRANSFERS`,
+  which Eurostat does not back-cast (ADR 0010).
 - `eurostat_sardinia`: Sardinia's regional total against the sum of its NUTS
   3 regions, within 0.1%. Its 8 provinces of 2026 are not NUTS 3 regions.
 
@@ -42,6 +44,28 @@ EUROSTAT_TOLERANCE = 0.001  # 0.1% per unit and year, ADR 0003
 FIRST_EUROSTAT_YEAR = 2002  # complete for Italy from 2002 (ADR 0003)
 SARDINIA = "20"  # ISTAT region code
 REPORT = "validation_report.json"
+
+
+@dataclass(frozen=True)
+class Transfer:
+    """Municipalities that changed NUTS 3 region and that Eurostat counts where they were.
+
+    Eurostat counts them in `from_nuts3` up to and including `last_year_in_old`;
+    the pipeline counts them in their 2026 province in every year (ADR 0001).
+    """
+
+    names: str
+    municipalities: tuple[str, ...]  # reference municipality codes
+    from_nuts3: str
+    to_nuts3: str
+    last_year_in_old: int
+
+
+# Every transfer Eurostat does not back-cast, as listed in ADR 0010. Adding
+# one needs an update to that ADR, approved by the owner.
+TRANSFERS = [
+    Transfer("Montecopiolo and Sassofeltrio", ("099030", "099031"), "ITI31", "ITH59", 2021),
+]
 DOWNLOADS_LIST = "validation_downloads.json"
 
 
@@ -136,10 +160,58 @@ def _records(frame: pd.DataFrame) -> list[dict[str, Any]]:
     return rows
 
 
+def adjust_for_transfers(
+    table: pd.DataFrame, values: pd.DataFrame, transfers: list[Transfer]
+) -> tuple[pd.DataFrame, list[dict[str, Any]]]:
+    """Move each transfer's people from its old NUTS 3 region to its new one, in Eurostat.
+
+    The number moved is the municipalities' harmonised population, computed
+    by the pipeline, never a typed-in figure. Returns the adjusted values and
+    one line per transfer and year, for the report (ADR 0010).
+    """
+    values = values.copy()
+    adjustments: list[dict[str, Any]] = []
+    municipalities = table[table["level"] == "municipality"]
+    for transfer in transfers:
+        rows = municipalities[
+            municipalities["code"].isin(transfer.municipalities)
+            & (municipalities["year"] <= transfer.last_year_in_old)
+        ]
+        moved = rows.groupby("year")["population"].sum()
+        for year, people in moved.items():
+            values.loc[
+                (values["geo"] == transfer.from_nuts3) & (values["year"] == year), "population"
+            ] -= people
+            values.loc[
+                (values["geo"] == transfer.to_nuts3) & (values["year"] == year), "population"
+            ] += people
+            adjustments.append(
+                {
+                    "transfer": transfer.names,
+                    "from": transfer.from_nuts3,
+                    "to": transfer.to_nuts3,
+                    "year": int(str(year)),
+                    "people_moved": int(people),
+                }
+            )
+    return values, adjustments
+
+
 def check_eurostat_provinces(
-    table: pd.DataFrame, units: pd.DataFrame, values: pd.DataFrame, years: range
+    table: pd.DataFrame,
+    units: pd.DataFrame,
+    values: pd.DataFrame,
+    years: range,
+    transfers: list[Transfer] | None = None,
 ) -> CheckResult:
-    """Each province outside Sardinia against its NUTS 3 region (ADR 0003)."""
+    """Each province outside Sardinia against its NUTS 3 region (ADRs 0003 and 0010).
+
+    Eurostat is first adjusted for `transfers` (default `TRANSFERS`); the
+    adjustments are listed after any failing rows in `details`.
+    """
+    values, adjustments = adjust_for_transfers(
+        table, values, TRANSFERS if transfers is None else transfers
+    )
     provinces = provinces_outside_sardinia(units)[["code", "name", "nuts3"]]
     istat = table[(table["level"] == "province") & table["year"].isin(years)]
     istat = istat.merge(provinces, on="code")[["code", "name", "nuts3", "year", "population"]]
@@ -153,8 +225,10 @@ def check_eurostat_provinces(
         "eurostat_provinces",
         failing.empty,
         f"{len(failing)} of {len(joined)} province-years outside Sardinia differ from Eurostat "
-        f"by more than {EUROSTAT_TOLERANCE:.1%} ({years.start}-{years.stop - 1})",
-        _records(failing.sort_values(["code", "year"])),
+        f"by more than {EUROSTAT_TOLERANCE:.1%} ({years.start}-{years.stop - 1}), after "
+        f"{len(adjustments)} transfer adjustments (ADR 0010)",
+        _records(failing.sort_values(["code", "year"]))
+        + [{"adjustment": a} for a in adjustments if a["year"] in years],
     )
 
 
