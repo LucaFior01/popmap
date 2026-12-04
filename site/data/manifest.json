@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-04T15:51:47+00:00",
+  "generated": "2026-12-04T16:12:31+00:00",
   "reference_geography": {
     "scheme": "istat",
     "version": "2026-01-01",
@@ -80,85 +80,85 @@
   "downloads": [
     {
       "url": "https://demo.istat.it/data/posas/POSAS_2019_it_Comuni.zip",
-      "retrieved_at": "2026-12-04T00:11:43+00:00",
+      "retrieved_at": "2026-12-04T16:01:28+00:00",
       "size_bytes": 8533757,
       "sha256": "26596594e189c5f9ac77d18f8fb0eba44f86adff667ad87e18ec030ed4e8b5d8"
     },
     {
       "url": "https://demo.istat.it/data/posas/POSAS_2020_it_Comuni.zip",
-      "retrieved_at": "2026-12-04T00:12:13+00:00",
+      "retrieved_at": "2026-12-04T16:01:58+00:00",
       "size_bytes": 8508839,
       "sha256": "12fbcbff9caadc8435f7554421639a79bb853da0bfa77f7ad3c8c847c90330e5"
     },
     {
       "url": "https://demo.istat.it/data/posas/POSAS_2021_it_Comuni.zip",
-      "retrieved_at": "2026-12-04T00:12:43+00:00",
+      "retrieved_at": "2026-12-04T16:02:28+00:00",
       "size_bytes": 8484828,
       "sha256": "c0f9fe4c8cf25bb0b3bfee6e31947f0238f2256642a3dab262250c4a9f9111cf"
     },
     {
       "url": "https://demo.istat.it/data/posas/POSAS_2022_it_Comuni.zip",
-      "retrieved_at": "2026-12-04T00:13:13+00:00",
+      "retrieved_at": "2026-12-04T16:02:58+00:00",
       "size_bytes": 8494380,
       "sha256": "f170818902a1e653b920f4b8874e81f6ff72b0eebd80dae6e6ec9dd9c8805207"
     },
     {
       "url": "https://demo.istat.it/data/posas/POSAS_2023_it_Comuni.zip",
-      "retrieved_at": "2026-12-04T00:13:43+00:00",
+      "retrieved_at": "2026-12-04T16:03:28+00:00",
       "size_bytes": 8508089,
       "sha256": "b688e6e3147b1d0912e08aae6be10ad9a25efc05cd49377c7885096b117a4f69"
     },
     {
       "url": "https://demo.istat.it/data/posas/POSAS_2024_it_Comuni.zip",
-      "retrieved_at": "2026-12-04T00:14:13+00:00",
+      "retrieved_at": "2026-12-04T16:03:58+00:00",
       "size_bytes": 8517397,
       "sha256": "67ee1f4c9b8ad8db57f671e75d0e78c5fccd7e447c97e22835c4f03ada28a6b0"
     },
     {
       "url": "https://demo.istat.it/data/posas/POSAS_2025_it_Comuni.zip",
-      "retrieved_at": "2026-12-04T00:14:43+00:00",
+      "retrieved_at": "2026-12-04T16:04:28+00:00",
       "size_bytes": 8522158,
       "sha256": "5f549156a3057ca7d4be6dc49cf0e861807ec66e15fda1f9a41fc5aa7271b700"
     },
     {
       "url": "https://demo.istat.it/data/posas/POSAS_2026_it_Comuni.zip",
-      "retrieved_at": "2026-12-04T00:15:12+00:00",
+      "retrieved_at": "2026-12-04T16:04:56+00:00",
       "size_bytes": 4579670,
       "sha256": "910639e5f7b1bb8256637eee824655ba76fb8459670c9559fea1ac0922667eac"
     },
     {
       "url": "https://demo.istat.it/data/ricostruzione/PopolazioneEta-SingolaArea-Comuni.zip",
-      "retrieved_at": "2026-12-04T00:16:16+00:00",
+      "retrieved_at": "2026-12-04T16:06:00+00:00",
       "size_bytes": 88245732,
       "sha256": "19ad2bb6345728035574ee3ad11e48462d4ece3fcec0e88e8a8d944cc0bf801b"
     },
     {
       "url": "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/demo_r_pjanaggr3?format=JSON&lang=EN&sex=T&age=TOTAL&geoLevel=nuts3",
-      "retrieved_at": "2026-12-04T15:47:59+00:00",
+      "retrieved_at": "2026-12-04T16:12:30+00:00",
       "size_bytes": 700257,
       "sha256": "dd9148699923c00df1191f4740abe263c99f9e72e0a4af041cabb05065d9dfa6"
     },
     {
       "url": "https://situas-servizi.istat.it/publish/reportspooljson?pfun=129&pdata=01%2F01%2F2026",
-      "retrieved_at": "2026-12-04T03:55:41+00:00",
-      "size_bytes": 1775954,
-      "sha256": "174d0610a94354c67033d4a99089c6012b2fa421143b292d39a0fcc4678d4157"
+      "retrieved_at": "2026-12-04T16:11:45+00:00",
+      "size_bytes": 1777217,
+      "sha256": "b243f461c901c6cf17902d7b6d71c05619bfd163198b97570756a54361cfbfdd"
     },
     {
       "url": "https://situas-servizi.istat.it/publish/reportspooljson?pfun=61&pdata=01%2F01%2F2026",
-      "retrieved_at": "2026-12-04T03:55:57+00:00",
+      "retrieved_at": "2026-12-04T16:12:00+00:00",
       "size_bytes": 3407835,
       "sha256": "196bfe5860b7d947339a51f41e192e0cfe6d9401b216178a291789816eedacf2"
     },
     {
       "url": "https://www.istat.it/storage/cartografia/confini_amministrativi/generalizzati/2026/Limiti01012026_g.zip",
-      "retrieved_at": "2026-12-04T03:02:53+00:00",
+      "retrieved_at": "2026-12-04T16:11:42+00:00",
       "size_bytes": 10450609,
       "sha256": "b011a590656c3a3ebc297fba80726a376aa843b6f164641cf6a4a990021a81d6"
     },
     {
       "url": "https://www.istat.it/wp-content/uploads/2024/09/Codici-statistici-e-denominazioni-delle-unita-amministrative-della-Sardegna.zip",
-      "retrieved_at": "2026-12-04T03:56:24+00:00",
+      "retrieved_at": "2026-12-04T16:12:27+00:00",
       "size_bytes": 31795,
       "sha256": "6fb4b421a165c26ebc855d2793ef95ae1e65eceb9ea067aa51a4c3f613e503ca"
     }
