@@ -1,0 +1,116 @@
+{
+ "version": "2.0",
+ "class": "dataset",
+ "label": "Population on 1 January by broad age group, sex and NUTS 3 region",
+ "source": "ESTAT",
+ "updated": "2026-11-19T23:00:00+0100",
+ "id": [
+  "freq",
+  "unit",
+  "sex",
+  "age",
+  "geo",
+  "time"
+ ],
+ "size": [
+  1,
+  1,
+  1,
+  1,
+  4,
+  3
+ ],
+ "dimension": {
+  "freq": {
+   "label": "Time frequency",
+   "category": {
+    "index": {
+     "A": 0
+    },
+    "label": {
+     "A": "Annual"
+    }
+   }
+  },
+  "unit": {
+   "label": "Unit of measure",
+   "category": {
+    "index": {
+     "NR": 0
+    },
+    "label": {
+     "NR": "Number"
+    }
+   }
+  },
+  "sex": {
+   "label": "Sex",
+   "category": {
+    "index": {
+     "T": 0
+    },
+    "label": {
+     "T": "Total"
+    }
+   }
+  },
+  "age": {
+   "label": "Age class",
+   "category": {
+    "index": {
+     "TOTAL": 0
+    },
+    "label": {
+     "TOTAL": "Total"
+    }
+   }
+  },
+  "geo": {
+   "label": "geo",
+   "category": {
+    "index": {
+     "ITC11": 0,
+     "ITH59": 1,
+     "ITI31": 2,
+     "ITG2D": 3
+    },
+    "label": {
+     "ITC11": "Torino",
+     "ITH59": "Rimini",
+     "ITI31": "Pesaro e Urbino",
+     "ITG2D": "Sassari"
+    }
+   }
+  },
+  "time": {
+   "label": "time",
+   "category": {
+    "index": {
+     "2020": 0,
+     "2021": 1,
+     "2025": 2
+    },
+    "label": {
+     "2020": "2020",
+     "2021": "2021",
+     "2025": "2025"
+    }
+   }
+  }
+ },
+ "value": {
+  "0": 2230946,
+  "1": 2219206,
+  "2": 2204276,
+  "3": 336798,
+  "4": 337777,
+  "5": 340376,
+  "6": 356497,
+  "7": 353272,
+  "8": 349558,
+  "9": 484407,
+  "10": 476357,
+  "11": 471957
+ },
+ "status": {}
+}
