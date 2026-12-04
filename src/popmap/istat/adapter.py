@@ -33,6 +33,9 @@ from popmap.raw_cache import DownloadRecord
 COUNTRY_CODE = "IT"
 COUNTRY_NAME = "Italia"
 RECONSTRUCTION_LIST_YEAR = 2020  # the reconstruction is on the list of 1 January 2020
+# ISTAT's legal notice (https://www.istat.it/note-legali/, read 4 December 2026):
+# "unless otherwise stated", all content is CC BY 4.0. None of the pages used says otherwise.
+ISTAT_LICENCE = "CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), source: ISTAT"
 
 
 class IstatAdapter:
@@ -192,7 +195,7 @@ class IstatAdapter:
         return result
 
     def metadata(self) -> SourceMetadata:
-        """Sources and downloaded files. Licences are not yet verified (README to do)."""
+        """Sources, their licence and the downloaded files."""
         downloads = []
         for name in (step1.DOWNLOADS_LIST, step2.DOWNLOADS_LIST, step3.DOWNLOADS_LIST):
             path = self.interim_dir / name
@@ -205,7 +208,7 @@ class IstatAdapter:
             "ISTAT Sardinian codes": sardinia_codes.CODES_PAGE_URL,
         }
         sources: list[dict[str, str | None]] = [
-            {"name": name, "url": url, "licence": None} for name, url in pages.items()
+            {"name": name, "url": url, "licence": ISTAT_LICENCE} for name, url in pages.items()
         ]
         return SourceMetadata(
             scheme=self.scheme,
