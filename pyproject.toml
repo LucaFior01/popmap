@@ -5,9 +5,13 @@ description = "Pipeline for an interactive map of Italian population change by r
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
 dependencies = [
+    "geopandas>=1.2.1",
     "httpx>=0.28",
     "pandas>=2.2",
     "pyarrow>=18",
+    "pyogrio>=0.13.0",
+    "pyproj>=3.8.0",
+    "shapely>=2.2.0",
 ]
 
 [project.scripts]
@@ -19,6 +23,8 @@ dev = [
     "pandas-stubs>=2.2",
     "pytest>=8.3",
     "ruff>=0.8",
+    "types-geopandas>=1.2.0.20261122",
+    "types-shapely>=2.2.0.20261122",
 ]
 
 [build-system]
