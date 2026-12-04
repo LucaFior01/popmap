@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Italy: population change · Italia: variazione della popolazione</title>
+    <link rel="stylesheet" href="./src/style.css" />
+  </head>
+  <body>
+    <header class="top">
+      <div>
+        <h1 data-i18n="title">Italy: population change</h1>
+        <p id="subtitle" class="subtitle"></p>
+      </div>
+      <div class="top-actions">
+        <div class="segmented" role="group" aria-label="Language / Lingua">
+          <button type="button" data-lang="en" lang="en">EN</button>
+          <button type="button" data-lang="it" lang="it">IT</button>
+        </div>
+        <button type="button" id="open-about" data-i18n="about">About the data</button>
+      </div>
+    </header>
+
+    <main class="layout">
+      <form id="controls" class="controls" data-i18n-label="controls" aria-label="Map settings">
+        <fieldset class="years">
+          <div class="year-control">
+            <label for="base-range" data-i18n="base_year">Base year</label>
+            <div class="year-inputs">
+              <input type="range" id="base-range" />
+              <input type="number" id="base-number" inputmode="numeric" data-i18n-label="base_year" />
+            </div>
+          </div>
+          <div class="year-control">
+            <label for="comparison-range" data-i18n="comparison_year">Comparison year</label>
+            <div class="year-inputs">
+              <input type="range" id="comparison-range" />
+              <input type="number" id="comparison-number" inputmode="numeric" data-i18n-label="comparison_year" />
+            </div>
+          </div>
+          <button type="button" id="play" class="play" data-i18n="play">Play</button>
+        </fieldset>
+
+        <fieldset>
+          <legend data-i18n="level">Level</legend>
+          <label><input type="radio" name="level" value="region" /> <span data-i18n="level_region">Regions</span></label>
+          <label><input type="radio" name="level" value="province" /> <span data-i18n="level_province">Provinces</span></label>
+        </fieldset>
+
+        <fieldset>
+          <legend data-i18n="map_type">Map type</legend>
+          <label><input type="radio" name="map" value="choropleth" /> <span data-i18n="map_choropleth">Choropleth</span></label>
+          <label><input type="radio" name="map" value="cartogram" /> <span data-i18n="map_cartogram">Cartogram</span></label>
+        </fieldset>
+
+        <fieldset>
+          <legend data-i18n="metric">Measure</legend>
+          <select id="metric" data-i18n-label="metric">
+            <option value="index" data-i18n="metric_index">Index</option>
+            <option value="percent" data-i18n="metric_percent">% change</option>
+            <option value="absolute" data-i18n="metric_absolute">Absolute change</option>
+            <option value="rate" data-i18n="metric_rate">Annualised growth rate</option>
+          </select>
+          <label><input type="checkbox" id="relative" /> <span data-i18n="relative">Relative to Italy</span></label>
+        </fieldset>
+
+        <fieldset>
+          <legend data-i18n="scale">Colour scale</legend>
+          <label><input type="radio" name="scale" value="continuous" /> <span data-i18n="scale_continuous">Continuous</span></label>
+          <label><input type="radio" name="scale" value="classed" /> <span data-i18n="scale_classed">Classed</span></label>
+        </fieldset>
+      </form>
+
+      <section class="map-area" aria-live="polite">
+        <h2 id="view-label" class="view-label"></h2>
+        <div id="notes" class="notes"></div>
+        <div id="map" class="map-container"><p class="loading" data-i18n="loading">Loading data…</p></div>
+        <div id="legend" class="legend"></div>
+        <p id="cartogram-note" class="cartogram-note" data-i18n="cartogram_note" hidden></p>
+      </section>
+    </main>
+
+    <div id="tooltip" class="tooltip" role="tooltip" hidden></div>
+
+    <dialog id="about" class="about" aria-labelledby="about-title">
+      <h2 id="about-title" data-i18n="about_title">About this map</h2>
+      <div id="about-body"></div>
+      <div class="about-actions">
+        <button type="button" id="download-csv" data-i18n="download_csv">Download this table (CSV)</button>
+        <button type="button" id="close-about" data-i18n="close">Close</button>
+      </div>
+    </dialog>
+
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>

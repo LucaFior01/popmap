@@ -1,0 +1,125 @@
+/* Layout: controls beside the map on wide screens, above it on phones (SPEC 8.7). */
+:root {
+  --text: #1f2328;
+  --muted: #57606a;
+  --line: #d0d7de;
+  --accent: #5b3f9a;
+  --background: #ffffff;
+  --panel: #f6f8fa;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color: var(--text);
+  background: var(--background);
+  line-height: 1.4;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; }
+
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 1rem 1.25rem 0.5rem;
+  border-bottom: 1px solid var(--line);
+}
+.top h1 { margin: 0; font-size: 1.4rem; }
+.subtitle { margin: 0.2rem 0 0; color: var(--muted); }
+.top-actions { display: flex; gap: 0.5rem; align-items: center; }
+
+button, select, input[type="number"] {
+  font: inherit;
+  padding: 0.35rem 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--background);
+  color: var(--text);
+}
+button { cursor: pointer; }
+button:hover { background: var(--panel); }
+.segmented { display: inline-flex; }
+.segmented button { border-radius: 0; }
+.segmented button:first-child { border-radius: 6px 0 0 6px; }
+.segmented button:last-child { border-radius: 0 6px 6px 0; border-left: none; }
+.segmented button[aria-pressed="true"] { background: var(--accent); color: white; border-color: var(--accent); }
+
+/* Visible focus on everything the keyboard can reach. */
+:focus-visible { outline: 3px solid #0969da; outline-offset: 2px; }
+.map path:focus-visible { outline: none; stroke: #0969da; stroke-width: 3; }
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(15rem, 20rem) 1fr;
+  gap: 1rem;
+  padding: 1rem 1.25rem;
+}
+@media (max-width: 760px) {
+  .layout { grid-template-columns: 1fr; padding: 0.75rem; }
+  /* On a phone the map comes first; the sliders follow just below the legend. */
+  .map-area { order: -1; }
+}
+
+.controls { display: flex; flex-direction: column; gap: 0.75rem; }
+.controls fieldset {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 0.5rem 0.75rem 0.7rem;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+.controls legend { font-weight: 600; padding: 0 0.25rem; }
+.year-control label { font-weight: 600; }
+.year-inputs { display: flex; gap: 0.5rem; align-items: center; }
+.year-inputs input[type="range"] { flex: 1; min-width: 0; accent-color: var(--accent); }
+.year-inputs input[type="number"] { width: 5.5rem; }
+.play { margin-top: 0.3rem; }
+
+.map-area { min-width: 0; }
+.view-label { font-size: 1.1rem; margin: 0 0 0.3rem; }
+.notes p { margin: 0.2rem 0; color: #8a4600; font-size: 0.92rem; }
+.map-container { width: 100%; max-width: 640px; }
+.map { width: 100%; height: auto; display: block; }
+.map .ghosts path { fill: none; stroke: none; }
+.map.cartogram .ghosts path { stroke: #57606a; stroke-width: 0.6; }
+.map .shapes path {
+  stroke: #ffffff;
+  stroke-width: 0.5;
+  vector-effect: non-scaling-stroke;
+  stroke-linejoin: round;
+}
+.map.cartogram .shapes path { fill-opacity: 0.85; stroke: #444c56; }
+.loading { color: var(--muted); }
+
+.legend { max-width: 420px; margin-top: 0.5rem; }
+.legend-bar { display: flex; height: 14px; border-radius: 3px; overflow: hidden; }
+.legend-bar span { flex: 1; }
+.legend-labels { display: flex; justify-content: space-between; font-size: 0.85rem; }
+.legend-meaning { color: var(--muted); }
+.cartogram-note { color: var(--muted); font-size: 0.9rem; max-width: 640px; }
+
+.tooltip {
+  position: fixed;
+  z-index: 10;
+  max-width: 20rem;
+  padding: 0.5rem 0.7rem;
+  background: var(--background);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.15);
+  pointer-events: none;
+  font-size: 0.9rem;
+}
+.tooltip dl { margin: 0.3rem 0 0; }
+.tooltip dl div { display: flex; justify-content: space-between; gap: 1rem; }
+.tooltip dt { color: var(--muted); }
+.tooltip dd { margin: 0; font-variant-numeric: tabular-nums; text-align: right; }
+.tooltip .warning { margin: 0.4rem 0 0; color: #8a4600; }
+
+.about { max-width: 42rem; width: calc(100% - 2rem); border: 1px solid var(--line); border-radius: 8px; }
+.about h3 { margin: 1rem 0 0.3rem; font-size: 1rem; }
+.about ul { padding-left: 1.2rem; }
+.about .files { font-size: 0.85rem; }
+.about-actions { display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 1rem; }
