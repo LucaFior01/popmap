@@ -10,6 +10,8 @@ import sys
 from collections.abc import Callable
 from pathlib import Path
 
+from popmap.build_crosswalk import build_crosswalk
+from popmap.crosswalk import CrosswalkError
 from popmap.fetch_boundaries import fetch_boundaries
 from popmap.fetch_population import fetch_population
 from popmap.http import SourceUnavailableError, ThrottledClient
@@ -18,6 +20,7 @@ from popmap.istat.demo_site import DiscoveryError
 from popmap.istat.posas import PosasFormatError
 from popmap.istat.reconstruction import ReconstructionFormatError
 from popmap.istat.sdmx_check import CrossCheckMismatchError
+from popmap.istat.situas import SITUAS_URL, SituasFormatError
 from popmap.manifest import compare_downloads, load_previous_downloads
 from popmap.raw_cache import DownloadRecord
 
@@ -36,6 +39,8 @@ SOURCE_PROBLEMS = (
     ReconstructionFormatError,
     CrossCheckMismatchError,
     BoundaryError,
+    SituasFormatError,
+    CrosswalkError,
 )
 
 
@@ -75,6 +80,25 @@ def run_fetch_boundaries() -> int:
     return 0
 
 
+def run_build_crosswalk() -> int:
+    """Download SITUAS's events and municipality list, build the crosswalk, report."""
+    result = build_crosswalk(ThrottledClient(), RAW_DIR, INTERIM_DIR)
+    report = result.report
+    print(f"Crosswalk onto {report['reference_date']}: {report['lifetimes']} code lifetimes")
+    print(f"  methods: {report['methods']}")
+    later = len(report["events_after_reference_date"])
+    print(f"  {later} SITUAS events after the reference date left out")
+    for event in report["cross_uts_partial_transfers"]:
+        print(
+            f"  partial transfer across UTS, ignored: {event['date']} {event['name']} "
+            f"({event['uts']}) to {event['related_name']} ({event['related_uts']})"
+        )
+    report_changes(
+        [cached.record for cached in result.downloads], lambda url: url.startswith(SITUAS_URL)
+    )
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     """Parse the command line and run the requested pipeline step."""
     parser = argparse.ArgumentParser(prog="popmap", description=__doc__)
@@ -87,6 +111,10 @@ def main(argv: list[str] | None = None) -> int:
         "fetch-boundaries",
         help="download ISTAT's newest boundary file (about 1 minute, throttled)",
     )
+    commands.add_parser(
+        "build-crosswalk",
+        help="build the municipal crosswalk from SITUAS (needs fetch-boundaries; ~1 minute)",
+    )
     args = parser.parse_args(argv)
 
     try:
@@ -94,6 +122,8 @@ def main(argv: list[str] | None = None) -> int:
             return run_fetch_population()
         if args.command == "fetch-boundaries":
             return run_fetch_boundaries()
+        if args.command == "build-crosswalk":
+            return run_build_crosswalk()
     except SOURCE_PROBLEMS as error:
         print(f"popmap {args.command} failed; previous outputs are unchanged.", file=sys.stderr)
         print(f"{type(error).__name__}: {error}", file=sys.stderr)
