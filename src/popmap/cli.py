@@ -10,11 +10,14 @@ import sys
 from collections.abc import Callable
 from pathlib import Path
 
+from popmap.adapter import GeographyAdapter
 from popmap.build_crosswalk import build_crosswalk
 from popmap.crosswalk import CrosswalkError
 from popmap.fetch_boundaries import fetch_boundaries
 from popmap.fetch_population import fetch_population
+from popmap.harmonise import HarmoniseError, harmonise
 from popmap.http import SourceUnavailableError, ThrottledClient
+from popmap.istat.adapter import IstatAdapter
 from popmap.istat.boundaries import GENERALISED_FILE, BoundaryError
 from popmap.istat.demo_site import DiscoveryError
 from popmap.istat.posas import PosasFormatError
@@ -44,6 +47,8 @@ SOURCE_PROBLEMS = (
     CrosswalkError,
     SardiniaCodesError,
 )
+# Failures of the pipeline's own checks, or a step run before the ones it needs.
+PIPELINE_PROBLEMS = (*SOURCE_PROBLEMS, HarmoniseError, FileNotFoundError)
 
 
 def run_fetch_population() -> int:
@@ -105,36 +110,55 @@ def run_build_crosswalk() -> int:
     return 0
 
 
+def run_harmonise() -> int:
+    """Put every year on the reference geography and report the national totals."""
+    adapter: GeographyAdapter = IstatAdapter(INTERIM_DIR)
+    table = harmonise(adapter, INTERIM_DIR)
+    country = table[table["level"] == "country"]
+    first, last = country.iloc[0], country.iloc[-1]
+    print(
+        f"Harmonised {len(table)} rows onto {adapter.reference_version()}: "
+        f"Italy {first['population']:,} ({first['year']}) to {last['population']:,} "
+        f"({last['year']}{', estimate' if last['is_estimate'] else ''})"
+    )
+    return 0
+
+
+# name -> (function, help); in pipeline order (SPEC section 7).
+COMMANDS: dict[str, tuple[Callable[[], int], str]] = {
+    "fetch-population": (
+        run_fetch_population,
+        "download ISTAT's municipal population files (about 5 minutes, throttled)",
+    ),
+    "fetch-boundaries": (
+        run_fetch_boundaries,
+        "download ISTAT's newest boundary file (under a minute, throttled)",
+    ),
+    "build-crosswalk": (
+        run_build_crosswalk,
+        "build the municipal crosswalk from SITUAS (needs fetch-boundaries; about 1 minute)",
+    ),
+    "harmonise": (
+        run_harmonise,
+        "put every year on the reference geography (needs the three steps above)",
+    ),
+}
+
+
 def main(argv: list[str] | None = None) -> int:
     """Parse the command line and run the requested pipeline step."""
     parser = argparse.ArgumentParser(prog="popmap", description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
-    commands.add_parser(
-        "fetch-population",
-        help="download ISTAT's municipal population files (about 5 minutes, throttled)",
-    )
-    commands.add_parser(
-        "fetch-boundaries",
-        help="download ISTAT's newest boundary file (about 1 minute, throttled)",
-    )
-    commands.add_parser(
-        "build-crosswalk",
-        help="build the municipal crosswalk from SITUAS (needs fetch-boundaries; ~1 minute)",
-    )
+    for name, (_, help_text) in COMMANDS.items():
+        commands.add_parser(name, help=help_text)
     args = parser.parse_args(argv)
 
     try:
-        if args.command == "fetch-population":
-            return run_fetch_population()
-        if args.command == "fetch-boundaries":
-            return run_fetch_boundaries()
-        if args.command == "build-crosswalk":
-            return run_build_crosswalk()
-    except SOURCE_PROBLEMS as error:
+        return COMMANDS[args.command][0]()
+    except PIPELINE_PROBLEMS as error:
         print(f"popmap {args.command} failed; previous outputs are unchanged.", file=sys.stderr)
         print(f"{type(error).__name__}: {error}", file=sys.stderr)
         return 1
-    return 0
 
 
 def entry_point() -> None:
