@@ -1,6 +1,6 @@
 # 0008. SDMX cross-check: plain httpx, and a timeout skips the check instead of failing the run
 
-Status: Proposed (4 December 2026)
+Status: Accepted (4 December 2026), as proposed.
 
 ## Context
 
@@ -31,7 +31,7 @@ What a run does when SDMX does not answer:
 - **A. Fail the run.** Strict, but with the service in this state many monthly runs would fail for a reason unrelated to the data.
 - **B. Skip the check, and say so.** A timeout or server error is reported as "SDMX cross-check skipped: <reason>" in the run log and the pull request summary, and the run continues. A 429 still stops all further ISTAT requests in that run (SPEC section 7). A *mismatch*, when SDMX does answer, fails the run like any other validation failure.
 
-## Choice (proposed)
+## Choice
 
 **Option 2 with policy B.**
 
