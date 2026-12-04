@@ -71,6 +71,11 @@ def _read(html: str) -> _PageReader:
     return reader
 
 
+def links_on_page(html: str) -> list[str]:
+    """Return the target of every link (`<a href=...>`) on a page, in page order."""
+    return _read(html).links
+
+
 def offered_years(pos_html: str) -> list[int]:
     """Return the years in the POS page's year drop-down, oldest first."""
     reader = _read(pos_html)
