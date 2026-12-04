@@ -35,7 +35,7 @@ BOUNDARIES_PAGE_URL = (
 )
 GENERALISED_FILE = re.compile(r"Limiti0101(\d{4})_g\.zip$")
 EXPECTED_CRS = pyproj.CRS.from_epsg(32632)
-AREA_TOLERANCE = 0.001  # 0.1%, ADR 0004
+AREA_TOLERANCE = 0.002  # 0.2%: ADR 0004 as amended by ADR 0009
 
 
 class BoundaryError(ValueError):
@@ -144,7 +144,8 @@ def check_boundaries(boundaries: Boundaries) -> None:
     """Check that the three layers fit together, raising `BoundaryError` if not.
 
     ADR 0004: dissolving the municipalities by `COD_UTS` must give the same
-    set of codes as the province layer, with areas equal within 0.1%. The
+    set of codes as the province layer, with areas equal within
+    `AREA_TOLERANCE` (0.2%, ADR 0009). The
     same is checked for regions. Codes must be unique within each layer.
     """
     for name, frame, key in [
@@ -171,6 +172,7 @@ def check_boundaries(boundaries: Boundaries) -> None:
         off = relative[relative > AREA_TOLERANCE]
         if len(off):
             raise BoundaryError(
-                f"{key}: municipal areas differ from the official layer by more than 0.1% "
+                f"{key}: municipal areas differ from the official layer by more than "
+                f"{AREA_TOLERANCE:.1%} "
                 f"for {dict(off.round(4).head(5))}"
             )

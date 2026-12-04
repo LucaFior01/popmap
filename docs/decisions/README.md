@@ -9,10 +9,11 @@ Status values: **Proposed** (written, waiting for the owner's agreement), **Acce
 | [0001](0001-geography-model.md) | Geography model: reference geography and unit identifiers | Accepted |
 | [0002](0002-istat-population-source.md) | ISTAT population: bulk files as primary source, SDMX as cross-check | Accepted |
 | [0003](0003-eurostat-validation-source.md) | Eurostat NUTS 3 population as a validation source | Accepted |
-| [0004](0004-boundaries-source.md) | ISTAT boundary files | Accepted |
+| [0004](0004-boundaries-source.md) | ISTAT boundary files | Accepted, amended by 0009 |
 | [0005](0005-municipal-crosswalk.md) | Municipal crosswalk: sources and weighting rule | Accepted |
 | [0006](0006-table-library.md) | Table library: pandas | Accepted |
 | [0007](0007-reconstruction-file-variant.md) | Reconstruction 2002–2019: read the per-municipality file variant | Accepted |
 | [0008](0008-sdmx-cross-check.md) | SDMX cross-check: plain httpx; a timeout skips the check | Accepted |
+| [0009](0009-boundary-area-tolerance.md) | Boundary layer check: area tolerance 0.2% | Accepted |
 
 All facts about external sources in these records were checked against the live sources on 3 December 2026. The raw responses were kept outside the repository; the queries are given in full so they can be re-run.

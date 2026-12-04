@@ -1,6 +1,6 @@
 # 0004. ISTAT boundary files
 
-Status: Accepted (4 December 2026), as proposed.
+Status: Accepted (4 December 2026), as proposed. The area tolerance is amended by 0009: 0.2% instead of 0.1%.
 
 ## Context
 
