@@ -19,6 +19,7 @@ from popmap.istat.boundaries import GENERALISED_FILE, BoundaryError
 from popmap.istat.demo_site import DiscoveryError
 from popmap.istat.posas import PosasFormatError
 from popmap.istat.reconstruction import ReconstructionFormatError
+from popmap.istat.sardinia_codes import SARDINIA_FILE, SardiniaCodesError
 from popmap.istat.sdmx_check import CrossCheckMismatchError
 from popmap.istat.situas import SITUAS_URL, SituasFormatError
 from popmap.manifest import compare_downloads, load_previous_downloads
@@ -41,6 +42,7 @@ SOURCE_PROBLEMS = (
     BoundaryError,
     SituasFormatError,
     CrosswalkError,
+    SardiniaCodesError,
 )
 
 
@@ -86,6 +88,9 @@ def run_build_crosswalk() -> int:
     report = result.report
     print(f"Crosswalk onto {report['reference_date']}: {report['lifetimes']} code lifetimes")
     print(f"  methods: {report['methods']}")
+    print(
+        f"  Sardinian code file: {report['sardinia_code_pairs_checked']} pairs, all matching SITUAS"
+    )
     later = len(report["events_after_reference_date"])
     print(f"  {later} SITUAS events after the reference date left out")
     for event in report["cross_uts_partial_transfers"]:
@@ -94,7 +99,8 @@ def run_build_crosswalk() -> int:
             f"({event['uts']}) to {event['related_name']} ({event['related_uts']})"
         )
     report_changes(
-        [cached.record for cached in result.downloads], lambda url: url.startswith(SITUAS_URL)
+        [cached.record for cached in result.downloads],
+        lambda url: url.startswith(SITUAS_URL) or bool(SARDINIA_FILE.search(url)),
     )
     return 0
 
