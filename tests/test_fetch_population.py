@@ -10,6 +10,7 @@ import pandas as pd
 import pytest
 
 from popmap.fetch_population import (
+    CROSS_CHECK_REPORT,
     DOWNLOADS_LIST,
     POSAS_TABLE,
     RECONSTRUCTION_TABLE,
@@ -83,10 +84,13 @@ def client_for(site: dict[str, bytes], requested: list[str]) -> ThrottledClient:
 def test_downloads_every_file_and_writes_tidy_tables(tmp_path):
     requested: list[str] = []
     site = fake_site()
-    downloads = fetch_population(client_for(site, requested), tmp_path / "raw", tmp_path / "out")
+    result = fetch_population(client_for(site, requested), tmp_path / "raw", tmp_path / "out")
 
-    assert sorted(requested) == sorted(site)  # every page and file, nothing else
-    assert sorted(downloads.posas) == [2025, 2026]
+    # Every page and file, then one SDMX query, which this fake site does not serve.
+    sdmx = [url for url in requested if "esploradati" in url]
+    assert sorted(url for url in requested if url not in sdmx) == sorted(site)
+    assert len(sdmx) == 1
+    assert sorted(result.downloads.posas) == [2025, 2026]
 
     posas = pd.read_parquet(tmp_path / "out" / POSAS_TABLE)
     assert list(posas.columns) == [
@@ -122,3 +126,11 @@ def test_failed_download_writes_nothing(tmp_path):
     with pytest.raises(SourceUnavailableError):
         fetch_population(client_for(site, []), tmp_path / "raw", tmp_path / "out")
     assert not (tmp_path / "out").exists()
+
+
+def test_unanswered_sdmx_cross_check_is_skipped_and_reported(tmp_path):
+    result = fetch_population(client_for(fake_site(), []), tmp_path / "raw", tmp_path / "out")
+    assert result.cross_check.status == "skipped"
+    report = json.loads((tmp_path / "out" / CROSS_CHECK_REPORT).read_text())
+    assert report["status"] == "skipped"
+    assert "HTTP 404" in report["skipped_reason"]

@@ -14,27 +14,31 @@ from popmap.http import SourceUnavailableError, ThrottledClient
 from popmap.istat.demo_site import DiscoveryError
 from popmap.istat.posas import PosasFormatError
 from popmap.istat.reconstruction import ReconstructionFormatError
+from popmap.istat.sdmx_check import CrossCheckMismatchError
 from popmap.manifest import compare_downloads, load_previous_downloads
 
 RAW_DIR = Path("data/raw")
 INTERIM_DIR = Path("data/interim")
 MANIFEST = Path("site/data/manifest.json")
 
-# Failures that mean "the source is unreachable or no longer looks as expected".
-# They end the run with their message and leave the last good data in place.
+# Failures that mean "the source is unreachable, no longer looks as expected,
+# or disagrees with itself". They end the run with their message and leave
+# the last good data in place.
 SOURCE_PROBLEMS = (
     SourceUnavailableError,
     DiscoveryError,
     PosasFormatError,
     ReconstructionFormatError,
+    CrossCheckMismatchError,
 )
 
 
 def run_fetch_population() -> int:
     """Download and read ISTAT's population files, then report what changed."""
-    downloads = fetch_population(ThrottledClient(), RAW_DIR, INTERIM_DIR)
-    print(f"POSAS years: {min(downloads.posas)}-{max(downloads.posas)}")
-    changes = compare_downloads(load_previous_downloads(MANIFEST), downloads.records())
+    result = fetch_population(ThrottledClient(), RAW_DIR, INTERIM_DIR)
+    print(f"POSAS years: {min(result.downloads.posas)}-{max(result.downloads.posas)}")
+    print(result.cross_check.summary())
+    changes = compare_downloads(load_previous_downloads(MANIFEST), result.downloads.records())
     if not changes:
         print("No new or revised files since the last manifest.")
     for change in changes:
