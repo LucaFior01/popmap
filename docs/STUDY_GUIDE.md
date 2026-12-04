@@ -69,3 +69,41 @@ At municipality level, a municipality formed from parts of others shows zero bef
 **`validate.py`.** Runs the checks that only make sense on the real data and writes `validation_report.json`, even when a check fails, because the report is what the owner reads. The run then fails if any check did. The checks: every level adds up to the one above; the reconstruction and POSAS agree exactly on 2019 for every municipality; every province outside Sardinia is one NUTS 3 region; each such province matches Eurostat within 0.1% every year; and Sardinia's total matches the sum of its NUTS 3 regions (ADR 0003). The newest ISTAT year (2026) cannot be checked until Eurostat publishes it, and the report says so.
 
 One exception is written into the check itself (ADR 0010). Montecopiolo and Sassofeltrio moved from Pesaro e Urbino to Rimini in 2021. The pipeline counts them in Rimini in every year (2026 boundaries), but Eurostat counts them where they were at the time. `adjust_for_transfers` moves their harmonised population from one Eurostat value to the other before comparing, and the report lists every adjustment. After that, all 2,448 province-years match. If Eurostat ever back-casts the transfer, the adjustment itself opens a gap and the check fails, so the list cannot quietly go stale.
+
+## 12. The metrics
+
+**`metrics.py`.** The five formulas of SPEC section 6 (index, % change, absolute change, annualised rate, relative index) and `spans_break`, which says whether a period crosses the 2018/2019 method change. The website computes the same things in TypeScript; both are tested against the cases in `tests/fixtures/metrics_cases.json`, whose expected values were worked out by hand. The tests also check the properties SPEC section 9 lists: the index is 100 when the two years are the same, going there and back gives 100², and the annualised rate compounds back to the index.
+
+## 13. Pipeline step 6: `export`
+
+**`export.py`.** Writes the three kinds of file the website reads (ADR 0011). `population.json` is the tidy table (unit, level, year, population, flags) for regions, provinces and Italy, plus the list of series breaks. `region.topo.json` and `province.topo.json` are the shapes: each shape gets its id, name and centroid, which is computed in UTM 32N on ISTAT's full-detail shape and only then turned into longitude and latitude. mapshaper then keeps 15% of the vertices and writes TopoJSON, a format that stores each shared border once, so neighbours stay attached and the file stays small (about 150 KB for the provinces). `manifest.json` records every downloaded file, the sources and their licences, and a checksum of each exported file. The step refuses to run if the last validation failed, and checks that each map holds exactly the units of the table.
+
+**`cli.py`.** `uv run popmap build` runs steps 1 to 6 in order and stops at the first failure, leaving the last good files in place. `release-changes` compares the population and boundary files of an earlier manifest with the current one; the monthly workflow (`.github/workflows/pipeline.yml`) uses it to decide whether to open a pull request.
+
+## 14. The website: data and pure functions
+
+The site is in `site/`, written in TypeScript (JavaScript with type checks). Start with the modules that only compute, and leave the ones that draw for last.
+
+**`site/src/data.ts`.** Loads the four files from `site/data/` and builds `PopulationTable`, which answers "population of unit X on 1 January Y" and Italy's index for the "relative to Italy" toggle.
+
+**`site/src/metrics.ts`.** The same formulas as `metrics.py`. `metricValue` also handles "relative to Italy": it divides P_t by Italy's growth factor before applying the formula, so every measure becomes "beyond Italy's own change" (ADR 0013).
+
+**`site/src/state.ts`.** Everything the user can set (years, level, map type, measure, scale, language) as one object, `AppState`, and its encoding in the URL (`?b=2002&t=2026&level=province…`). An invalid value in a link falls back to the default, so old links keep working.
+
+**`site/src/view.ts`.** For one state, every unit's two populations, its measure and its cartogram scale factor. `deviationForBase` fixes the colour scale for a base year: it looks at every comparison year and takes the largest change, so the colours do not rescale while the slider moves.
+
+**`site/src/colour.ts`.** The diverging purple–orange scale, symmetric about "no change", continuous or in 9 classes.
+
+**`site/src/cartogram.ts`.** The cartogram in four lines of geometry (ADR 0012): scale each shape about its centroid by sqrt(P_t / P_b), so its area changes by exactly P_t / P_b. On screen this is an SVG `transform`, which the browser applies without recomputing any shape: that is what keeps dragging smooth. The tests measure the area of a scaled polygon to check the property.
+
+**`site/src/i18n.ts` and `site/i18n/`.** Every interface string in `en.json` and `it.json`; a test checks both files have the same keys and placeholders. Numbers are formatted with the language's conventions (1,234 or 1.234), and regions get their English name in English mode from `region-names.en.json`.
+
+## 15. The website: drawing and wiring
+
+**`site/src/map.ts`.** Draws the map with D3. When the level changes it projects the outlines once (transverse Mercator, close to the UTM zone the pipeline measures in). After that, an update only changes each shape's fill and transform, with a short transition. In the cartogram the true outlines stay behind as thin "ghost" lines, and shrinking units are drawn last so they sit on top.
+
+**`site/src/legend.ts`, `tooltip.ts`, `about.ts`, `csv.ts`, `format.ts`.** The legend under the map, the box that follows the pointer (or keyboard focus) with all the values, the about panel built from the manifest, the CSV of the table on screen, and how each measure is written.
+
+**`site/src/main.ts`.** Connects everything. Every change (a slider, a radio button, the language) goes through `update`, which changes the state and calls `render`; `render` rewrites the URL, the controls, the map, the legend, the notes and the tooltip from that one state, so they can never disagree. Play advances the comparison year once every 0.7 seconds from the base year to the latest.
+
+**`site/index.html` and `site/src/style.css`.** The fixed page: controls in a form, keyboard-operable, beside the map on a wide screen and below it on a phone.
