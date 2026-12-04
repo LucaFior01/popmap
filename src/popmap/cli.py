@@ -86,6 +86,36 @@ def report_changes(records: list[DownloadRecord], owned: Callable[[str], bool]) 
         print(change.describe())
 
 
+def is_release_file(url: str) -> bool:
+    """A bulk file whose change is a new release (SPEC section 7): population or boundaries.
+
+    SITUAS reports and Eurostat are left out: they change every month without
+    changing the map (SITUAS lists events after the reference date, Eurostat
+    only validates).
+    """
+    return url.startswith(DEMO_SITE) or bool(GENERALISED_FILE.search(url))
+
+
+NO_RELEASE = 3  # exit code of `release-changes` when nothing new was published
+
+
+def run_release_changes(previous: Path) -> int:
+    """Compare the release files of `previous` with the current manifest, as a Markdown list.
+
+    Exit code 0 when something changed, `NO_RELEASE` when nothing did, so the
+    scheduled workflow can decide whether to open a pull request.
+    """
+    old = [r for r in load_previous_downloads(previous) if is_release_file(r.url)]
+    new = [r for r in load_previous_downloads(MANIFEST) if is_release_file(r.url)]
+    changes = compare_downloads(old, new)
+    for change in changes:
+        print(f"- {change.describe()}")
+    if not changes:
+        print("No new or revised ISTAT population or boundary files.")
+        return NO_RELEASE
+    return 0
+
+
 def run_fetch_boundaries() -> int:
     """Download and read ISTAT's newest boundary file, then report what changed."""
     result = fetch_boundaries(ThrottledClient(), RAW_DIR, INTERIM_DIR)
@@ -199,7 +229,14 @@ def main(argv: list[str] | None = None) -> int:
     commands = parser.add_subparsers(dest="command", required=True)
     for name, (_, help_text) in COMMANDS.items():
         commands.add_parser(name, help=help_text)
+    changes = commands.add_parser(
+        "release-changes",
+        help="list new or revised ISTAT bulk files since an earlier manifest (exit 3 if none)",
+    )
+    changes.add_argument("previous", type=Path, help="the manifest.json of the last release")
     args = parser.parse_args(argv)
+    if args.command == "release-changes":
+        return run_release_changes(args.previous)
 
     try:
         return COMMANDS[args.command][0]()
