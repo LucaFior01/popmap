@@ -103,13 +103,13 @@ def test_other_projection_is_refused(tmp_path):
 
 
 def test_area_difference_over_tolerance_is_refused(tmp_path):
-    # Province layer 0.2% wider than its municipalities.
-    with pytest.raises(BoundaryError, match="more than 0.1%"):
-        read_boundaries(write_zip(tmp_path, layers(province_scale=1.002)), 2026)
+    # Province layer 0.3% wider than its municipalities (tolerance 0.2%, ADR 0009).
+    with pytest.raises(BoundaryError, match="more than 0.2%"):
+        read_boundaries(write_zip(tmp_path, layers(province_scale=1.003)), 2026)
 
 
 def test_area_difference_within_tolerance_is_accepted(tmp_path):
-    read_boundaries(write_zip(tmp_path, layers(province_scale=1.0005)), 2026)
+    read_boundaries(write_zip(tmp_path, layers(province_scale=1.0015)), 2026)
 
 
 def test_codes_must_match_between_layers(tmp_path):
