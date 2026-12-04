@@ -47,7 +47,7 @@ class SourceMetadata:
     population_concept: str
     date_convention: str
     nuts_version: str
-    sources: list[dict[str, str | None]]  # name, url, licence (None until verified)
+    sources: list[dict[str, str | None]]  # name, url, licence
     downloads: list[DownloadRecord] = field(default_factory=list)
 
 

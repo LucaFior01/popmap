@@ -1,8 +1,9 @@
 """Command-line entry point: `uv run popmap <command>`.
 
-Each pipeline step (SPEC section 7) gets a subcommand as it is written, and
-`build` will run them all in order. Paths are relative to the directory the
-command is run from, normally the repository root.
+Each pipeline step (SPEC section 7) has a subcommand, and `build` runs
+them all in order, from a clean checkout to the files in `site/data/`.
+Paths are relative to the directory the command is run from, normally the
+repository root.
 """
 
 import argparse
@@ -14,6 +15,7 @@ from popmap.adapter import GeographyAdapter
 from popmap.build_crosswalk import build_crosswalk
 from popmap.crosswalk import CrosswalkError
 from popmap.eurostat import EurostatFormatError
+from popmap.export import ExportError, export
 from popmap.fetch_boundaries import fetch_boundaries
 from popmap.fetch_population import fetch_population
 from popmap.harmonise import HarmoniseError, harmonise
@@ -32,7 +34,8 @@ from popmap.validate import ValidationError, validate
 
 RAW_DIR = Path("data/raw")
 INTERIM_DIR = Path("data/interim")
-MANIFEST = Path("site/data/manifest.json")
+SITE_DATA_DIR = Path("site/data")
+MANIFEST = SITE_DATA_DIR / "manifest.json"
 DEMO_SITE = "https://demo.istat.it/"  # every population file comes from here
 
 # Failures that mean "the source is unreachable, no longer looks as expected,
@@ -55,6 +58,7 @@ PIPELINE_PROBLEMS = (
     HarmoniseError,
     ValidationError,
     EurostatFormatError,
+    ExportError,
     FileNotFoundError,
 )
 
@@ -141,6 +145,24 @@ def run_validate() -> int:
     return 0
 
 
+def run_export() -> int:
+    """Write the site's data files from the validated tables."""
+    manifest = export(IstatAdapter(INTERIM_DIR), INTERIM_DIR, SITE_DATA_DIR)
+    for name, record in manifest["artefacts"].items():
+        print(f"  {SITE_DATA_DIR / name}: {record['bytes']:,} bytes")
+    return 0
+
+
+def run_build() -> int:
+    """Every step in order; the first failure stops the run and keeps the last good data."""
+    for name, (function, _) in COMMANDS.items():
+        if name == "build":
+            continue
+        print(f"== popmap {name}", flush=True)
+        function()
+    return 0
+
+
 # name -> (function, help); in pipeline order (SPEC section 7).
 COMMANDS: dict[str, tuple[Callable[[], int], str]] = {
     "fetch-population": (
@@ -163,6 +185,11 @@ COMMANDS: dict[str, tuple[Callable[[], int], str]] = {
         run_validate,
         "check the harmonised data, including against Eurostat (needs harmonise)",
     ),
+    "export": (
+        run_export,
+        "write site/data/: population table, TopoJSON, manifest (needs validate and mapshaper)",
+    ),
+    "build": (run_build, "run every step above in order (about 8 minutes, throttled)"),
 }
 
 
