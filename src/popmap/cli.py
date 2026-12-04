@@ -7,19 +7,24 @@ command is run from, normally the repository root.
 
 import argparse
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
+from popmap.fetch_boundaries import fetch_boundaries
 from popmap.fetch_population import fetch_population
 from popmap.http import SourceUnavailableError, ThrottledClient
+from popmap.istat.boundaries import GENERALISED_FILE, BoundaryError
 from popmap.istat.demo_site import DiscoveryError
 from popmap.istat.posas import PosasFormatError
 from popmap.istat.reconstruction import ReconstructionFormatError
 from popmap.istat.sdmx_check import CrossCheckMismatchError
 from popmap.manifest import compare_downloads, load_previous_downloads
+from popmap.raw_cache import DownloadRecord
 
 RAW_DIR = Path("data/raw")
 INTERIM_DIR = Path("data/interim")
 MANIFEST = Path("site/data/manifest.json")
+DEMO_SITE = "https://demo.istat.it/"  # every population file comes from here
 
 # Failures that mean "the source is unreachable, no longer looks as expected,
 # or disagrees with itself". They end the run with their message and leave
@@ -30,6 +35,7 @@ SOURCE_PROBLEMS = (
     PosasFormatError,
     ReconstructionFormatError,
     CrossCheckMismatchError,
+    BoundaryError,
 )
 
 
@@ -38,11 +44,34 @@ def run_fetch_population() -> int:
     result = fetch_population(ThrottledClient(), RAW_DIR, INTERIM_DIR)
     print(f"POSAS years: {min(result.downloads.posas)}-{max(result.downloads.posas)}")
     print(result.cross_check.summary())
-    changes = compare_downloads(load_previous_downloads(MANIFEST), result.downloads.records())
+    report_changes(result.downloads.records(), lambda url: url.startswith(DEMO_SITE))
+    return 0
+
+
+def report_changes(records: list[DownloadRecord], owned: Callable[[str], bool]) -> None:
+    """Print which of this step's files are new, revised or gone since the published manifest.
+
+    The manifest lists every step's files; `owned` picks out this step's by
+    URL, so another step's files are not reported as removed.
+    """
+    previous = [record for record in load_previous_downloads(MANIFEST) if owned(record.url)]
+    changes = compare_downloads(previous, records)
     if not changes:
         print("No new or revised files since the last manifest.")
     for change in changes:
         print(change.describe())
+
+
+def run_fetch_boundaries() -> int:
+    """Download and read ISTAT's newest boundary file, then report what changed."""
+    result = fetch_boundaries(ThrottledClient(), RAW_DIR, INTERIM_DIR)
+    boundaries = result.boundaries
+    print(
+        f"Reference geography: {boundaries.reference_date} "
+        f"({len(boundaries.regions)} regions, {len(boundaries.provinces)} UTS, "
+        f"{len(boundaries.municipalities)} municipalities)"
+    )
+    report_changes([result.download.record], lambda url: bool(GENERALISED_FILE.search(url)))
     return 0
 
 
@@ -54,11 +83,17 @@ def main(argv: list[str] | None = None) -> int:
         "fetch-population",
         help="download ISTAT's municipal population files (about 5 minutes, throttled)",
     )
+    commands.add_parser(
+        "fetch-boundaries",
+        help="download ISTAT's newest boundary file (about 1 minute, throttled)",
+    )
     args = parser.parse_args(argv)
 
     try:
         if args.command == "fetch-population":
             return run_fetch_population()
+        if args.command == "fetch-boundaries":
+            return run_fetch_boundaries()
     except SOURCE_PROBLEMS as error:
         print(f"popmap {args.command} failed; previous outputs are unchanged.", file=sys.stderr)
         print(f"{type(error).__name__}: {error}", file=sys.stderr)
