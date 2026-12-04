@@ -1,0 +1,79 @@
+# Monthly data refresh (SPEC section 7). Runs the whole pipeline; if ISTAT
+# published a new yearly file or revised a population or boundary file, it
+# opens a pull request with the new site/data/. It never commits to main.
+#
+# Runners share IP addresses, so ISTAT's rate limit may already be used up:
+# a 429 or a block fails the run with the pipeline's message and changes nothing.
+# One-time setup: Settings > Actions > General > "Allow GitHub Actions to
+# create and approve pull requests".
+name: Data refresh
+
+on:
+  schedule:
+    - cron: "17 5 3 * *" # 05:17 UTC on the 3rd of every month
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: data-refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+      - run: npm ci
+        working-directory: site
+      - run: uv sync --locked
+      - name: Keep the published manifest for comparison
+        run: cp site/data/manifest.json "$RUNNER_TEMP/previous-manifest.json"
+      - name: Run the pipeline (about 8 minutes, throttled)
+        run: uv run popmap build
+      - name: Compare with the published release
+        id: changes
+        run: |
+          set +e
+          uv run popmap release-changes "$RUNNER_TEMP/previous-manifest.json" > "$RUNNER_TEMP/changes.md"
+          code=$?
+          set -e
+          cat "$RUNNER_TEMP/changes.md"
+          if [ "$code" -eq 0 ]; then echo "release=true" >> "$GITHUB_OUTPUT";
+          elif [ "$code" -eq 3 ]; then echo "release=false" >> "$GITHUB_OUTPUT";
+          else exit "$code"; fi
+      - name: Write the pull request body
+        if: steps.changes.outputs.release == 'true'
+        run: |
+          {
+            echo "The monthly run found new or revised ISTAT files:"
+            echo
+            cat "$RUNNER_TEMP/changes.md"
+            echo
+            echo "Every validation check passed (data/interim/validation_report.json in the run)."
+          } > "$RUNNER_TEMP/body.md"
+      - name: Open a pull request
+        if: steps.changes.outputs.release == 'true'
+        uses: peter-evans/create-pull-request@v7
+        with:
+          branch: data-refresh
+          add-paths: site/data
+          commit-message: Refresh site data from new ISTAT files
+          title: Refresh site data from new ISTAT files
+          body-path: ${{ runner.temp }}/body.md
+      - name: Keep the validation report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: validation-report
+          path: data/interim/validation_report.json
+          if-no-files-found: ignore
