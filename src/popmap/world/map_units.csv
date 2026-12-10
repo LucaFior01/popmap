@@ -1,0 +1,21 @@
+kind,code,unit,reason
+population_into,REU,FRA,Natural Earth draws Réunion as part of France; WPP counts it separately
+population_into,MYT,FRA,Natural Earth draws Mayotte as part of France; WPP counts it separately
+population_into,GLP,FRA,Natural Earth draws Guadeloupe as part of France; WPP counts it separately
+population_into,MTQ,FRA,Natural Earth draws Martinique as part of France; WPP counts it separately
+population_into,GUF,FRA,Natural Earth draws French Guiana as part of France; WPP counts it separately
+population_into,BES,NLD,"Natural Earth draws Bonaire, Sint Eustatius and Saba as part of the Netherlands; WPP counts them separately"
+population_not_shown,GIB,,Gibraltar has no shape at 1:50 million
+population_not_shown,TKL,,Tokelau has no shape at 1:50 million
+shape_into,SOL,SOM,WPP counts Somaliland in Somalia
+shape_into,CYN,CYP,WPP counts Northern Cyprus in Cyprus
+shape_into,ALD,FIN,WPP counts Åland in Finland
+shape_into,NFK,AUS,WPP counts Norfolk Island in Australia
+shape_into,KOS,XKX,Natural Earth has no ISO code for Kosovo; WPP uses XKX
+shape_dropped,ATA,,"Antarctica, no resident population in WPP"
+shape_dropped,ATF,,"French Southern and Antarctic Lands, no resident population in WPP"
+shape_dropped,HMD,,"Heard Island and McDonald Islands, no resident population in WPP"
+shape_dropped,SGS,,"South Georgia and the South Sandwich Islands, no resident population in WPP"
+shape_dropped,IOT,,"British Indian Ocean Territory, not in WPP"
+shape_dropped,PCN,,"Pitcairn Islands, not in WPP (about 50 people)"
+shape_dropped,KAS,,"Siachen Glacier, disputed and without resident population"

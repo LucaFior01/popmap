@@ -1,23 +1,27 @@
-// Loading the files the pipeline exports to site/data/ (ADR 0011), and
+// Loading one scope's files from site/data/<scope>/ (ADRs 0020, 0024), and
 // looking populations up by unit and year. The site reads nothing else:
-// it never calls ISTAT or Eurostat (SPEC section 2).
+// it never calls ISTAT, Eurostat or the UN (SPEC section 2).
 
 import type { Feature, MultiPolygon, Polygon } from "geojson";
 import { feature } from "topojson-client";
 import type { GeometryCollection, Topology } from "topojson-specification";
-import manifestUrl from "../data/manifest.json?url";
-import populationUrl from "../data/population.json?url";
-import provinceUrl from "../data/province.topo.json?url";
-import regionUrl from "../data/region.topo.json?url";
 import type { SeriesBreak } from "./metrics";
-import type { Level } from "./state";
+import type { Scope } from "./scope";
 
-export interface PopulationRow {
-  unit_id: string;
-  level: "country" | Level;
-  year: number;
-  population: number;
-  flags: string[];
+/** One time point of a scope (ADR 0024): every unit's values are aligned with this list. */
+export interface Observation {
+  year: number; // the label on the slider; unique within a scope
+  ref_date: string; // ISO date the figures refer to
+  concept: string; // resident, legal or present
+  series: string;
+  flags: string[]; // flags shared by every unit on this date (estimate, projection, …)
+}
+
+export interface UnitRecord {
+  id: string;
+  level: string;
+  values: (number | null)[]; // null: no figure for that observation
+  flags?: Record<string, string[]>; // this unit's own flags, keyed by observation position
 }
 
 export interface BreakNote extends SeriesBreak {
@@ -26,19 +30,24 @@ export interface BreakNote extends SeriesBreak {
 }
 
 export interface PopulationFile {
+  format: 2;
+  scope: Scope;
+  scheme: string;
   reference_version: string;
-  years: number[];
-  estimate_years: number[];
+  levels: string[]; // map levels, coarsest first
+  observations: Observation[];
   breaks: BreakNote[];
-  rows: PopulationRow[];
+  units: UnitRecord[];
 }
 
 export interface UnitProperties {
   unit_id: string;
   code: string;
   name: string;
+  name_en?: string | null;
+  name_it?: string | null;
   parent: string;
-  cx: number; // area centroid, degrees east (computed in UTM 32N by the pipeline)
+  cx: number; // area centroid, degrees east (computed by the pipeline in a projected system)
   cy: number; // area centroid, degrees north
 }
 
@@ -51,55 +60,102 @@ export interface DownloadRecord {
   sha256: string;
 }
 
+export interface ValidationCheck {
+  name: string;
+  summary: string;
+}
+
 export interface Manifest {
   generated: string;
+  scope: Scope;
   reference_geography: { scheme: string; version: string; nuts_version: string };
   population_concept: string;
   sources: { name: string; url: string; licence: string }[];
-  validation: { eurostat_updated: string; eurostat_years: string };
+  not_shown: { code: string; name: string; reason: string }[];
+  validation: {
+    checks: ValidationCheck[];
+    eurostat_updated?: string;
+    eurostat_years?: string;
+  };
   downloads: DownloadRecord[];
 }
 
-/** Populations by unit and year, with the national series kept apart for "relative to Italy". */
+/** Populations by unit and year, with the flags that apply to each figure. */
 export class PopulationTable {
-  private readonly values = new Map<string, Map<number, number>>();
-  readonly national = new Map<number, number>();
+  readonly years: number[];
+  private readonly position = new Map<number, number>();
+  private readonly units = new Map<string, UnitRecord>();
 
-  constructor(rows: PopulationRow[]) {
-    for (const row of rows) {
-      if (row.level === "country") this.national.set(row.year, row.population);
-      let series = this.values.get(row.unit_id);
-      if (series === undefined) {
-        series = new Map();
-        this.values.set(row.unit_id, series);
-      }
-      series.set(row.year, row.population);
-    }
+  constructor(private readonly file: PopulationFile) {
+    this.years = file.observations.map((o) => o.year);
+    this.years.forEach((year, i) => this.position.set(year, i));
+    for (const unit of file.units) this.units.set(unit.id, unit);
   }
 
-  /** The population of a unit on 1 January of `year`; an error if the pipeline did not export it. */
-  get(unitId: string, year: number): number {
-    const value = this.values.get(unitId)?.get(year);
-    if (value === undefined) throw new Error(`No population for ${unitId} in ${year}`);
-    return value;
+  /** The population of a unit in `year`, or undefined where the source has no figure. */
+  get(unitId: string, year: number): number | undefined {
+    const i = this.position.get(year);
+    if (i === undefined) return undefined;
+    return this.units.get(unitId)?.values[i] ?? undefined;
   }
 
-  /** Italy's index for t against b, for the "relative to Italy" toggle. */
-  nationalIndex(base: number, comparison: number): number {
-    const pBase = this.national.get(base);
-    const pComparison = this.national.get(comparison);
-    if (pBase === undefined || pComparison === undefined) {
-      throw new Error(`No national population for ${base} or ${comparison}`);
-    }
-    return (pComparison / pBase) * 100;
+  /**
+   * The time of `year`'s observation, in years, for the annualised rate.
+   * Every observation so far is on 1 January, so this is the year itself;
+   * observations on other days (census history) will give a fraction.
+   */
+  time(year: number): number {
+    return year;
+  }
+
+  /** The observation of `year`. */
+  observation(year: number): Observation | undefined {
+    const i = this.position.get(year);
+    return i === undefined ? undefined : this.file.observations[i];
+  }
+
+  /** Flags of one figure: those of its date and the unit's own. */
+  flags(unitId: string, year: number): string[] {
+    const i = this.position.get(year);
+    if (i === undefined) return [];
+    const shared = this.file.observations[i]?.flags ?? [];
+    const own = this.units.get(unitId)?.flags?.[String(i)] ?? [];
+    return [...shared, ...own];
+  }
+
+  /** Years after `low` up to and including `high` in which the unit's own series has a break. */
+  unitBreaks(unitId: string, low: number, high: number): number[] {
+    return this.years.filter(
+      (year) => year > low && year <= high && this.flags(unitId, year).includes("break"),
+    );
+  }
+
+  /** Years whose observation carries `flag` for every unit (estimate, projection). */
+  yearsFlagged(flag: string): number[] {
+    return this.file.observations.filter((o) => o.flags.includes(flag)).map((o) => o.year);
   }
 }
 
 export interface SiteData {
+  scope: Scope;
   population: PopulationFile;
   table: PopulationTable;
-  units: Record<Level, UnitFeature[]>;
+  units: Record<string, UnitFeature[]>; // by level
   manifest: Manifest;
+}
+
+// Vite gives every data file a URL with a content hash; this maps the file's
+// path in the repository ("../data/world/population.json") to that URL.
+const FILE_URLS = import.meta.glob<string>("../data/*/*.json", {
+  query: "?url",
+  import: "default",
+  eager: true,
+});
+
+function fileUrl(scope: Scope, name: string): string {
+  const url = FILE_URLS[`../data/${scope}/${name}`];
+  if (url === undefined) throw new Error(`No file site/data/${scope}/${name}`);
+  return url;
 }
 
 async function getJson<T>(url: string): Promise<T> {
@@ -114,17 +170,31 @@ function unitsOf(topology: Topology): UnitFeature[] {
   return collection.features as UnitFeature[];
 }
 
-export async function loadSiteData(): Promise<SiteData> {
-  const [population, region, province, manifest] = await Promise.all([
-    getJson<PopulationFile>(populationUrl),
-    getJson<Topology>(regionUrl),
-    getJson<Topology>(provinceUrl),
-    getJson<Manifest>(manifestUrl),
+const loaded = new Map<Scope, Promise<SiteData>>();
+
+async function load(scope: Scope): Promise<SiteData> {
+  const [population, manifest] = await Promise.all([
+    getJson<PopulationFile>(fileUrl(scope, "population.json")),
+    getJson<Manifest>(fileUrl(scope, "manifest.json")),
   ]);
-  return {
-    population,
-    table: new PopulationTable(population.rows),
-    units: { region: unitsOf(region), province: unitsOf(province) },
-    manifest,
-  };
+  const topologies = await Promise.all(
+    population.levels.map((level) => getJson<Topology>(fileUrl(scope, `${level}.topo.json`))),
+  );
+  const units: Record<string, UnitFeature[]> = {};
+  population.levels.forEach((level, i) => {
+    const topology = topologies[i];
+    if (topology !== undefined) units[level] = unitsOf(topology);
+  });
+  return { scope, population, table: new PopulationTable(population), units, manifest };
+}
+
+/** A scope's data, downloaded the first time it is asked for and kept afterwards. */
+export function loadScope(scope: Scope): Promise<SiteData> {
+  let promise = loaded.get(scope);
+  if (promise === undefined) {
+    promise = load(scope);
+    loaded.set(scope, promise);
+    promise.catch(() => loaded.delete(scope)); // let a later attempt try again
+  }
+  return promise;
 }

@@ -38,10 +38,27 @@ RECONSTRUCTION_LIST_YEAR = 2020  # the reconstruction is on the list of 1 Januar
 ISTAT_LICENCE = "CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), source: ISTAT"
 
 
+# The method change between the reconstruction (to 2018) and POSAS (from 2019),
+# SPEC section 5.1. `before` and `after` are the two years either side.
+SERIES_BREAKS: list[dict[str, object]] = [
+    {
+        "before": 2018,
+        "after": 2019,
+        "en": "From 2019 figures come from the permanent census; up to 2018 from ISTAT's "
+        "intercensal reconstruction.",
+        "it": "Dal 2019 i dati provengono dal censimento permanente; fino al 2018 dalla "
+        "ricostruzione intercensuaria dell'ISTAT.",
+    }
+]
+
+
 class IstatAdapter:
     """`GeographyAdapter` for ISTAT, reading the interim outputs of steps 1-3."""
 
     scheme = "istat"
+    scope = "italy"
+    levels = ["municipality", "province", "region", "country"]
+    map_levels = ["region", "province"]
 
     def __init__(self, interim_dir: Path) -> None:
         self.interim_dir = interim_dir
@@ -88,6 +105,8 @@ class IstatAdapter:
                     "level": "municipality",
                     "code": municipalities["PRO_COM_T"],
                     "name": municipalities["COMUNE"],
+                    "name_en": None,
+                    "name_it": None,
                     "parent_code": municipalities["COD_UTS"],
                     "nuts2": municipalities["nuts2"],
                     "nuts3": municipalities["nuts3"],
@@ -98,6 +117,8 @@ class IstatAdapter:
                     "level": "province",
                     "code": provinces["COD_UTS"],
                     "name": provinces["DEN_UTS"],
+                    "name_en": None,
+                    "name_it": None,
                     "parent_code": provinces["COD_REG"],
                     "nuts2": provinces["COD_UTS"].map(shared("nuts2", "COD_UTS")),
                     "nuts3": provinces["COD_UTS"].map(shared("nuts3", "COD_UTS")),
@@ -108,6 +129,8 @@ class IstatAdapter:
                     "level": "region",
                     "code": regions["COD_REG"],
                     "name": regions["DEN_REG"],
+                    "name_en": None,  # English names are in site/i18n/region-names.en.json
+                    "name_it": None,
                     "parent_code": COUNTRY_CODE,
                     "nuts2": regions["COD_REG"].map(shared("nuts2", "COD_REG")),
                     "nuts3": None,
@@ -119,6 +142,8 @@ class IstatAdapter:
                         "level": "country",
                         "code": COUNTRY_CODE,
                         "name": COUNTRY_NAME,
+                        "name_en": "Italy",
+                        "name_it": None,
                         "parent_code": None,
                         "nuts2": None,
                         "nuts3": None,
@@ -218,22 +243,31 @@ class IstatAdapter:
             nuts_version=situas.NUTS_VERSION,
             sources=sources,
             downloads=downloads,
+            breaks=SERIES_BREAKS,
         )
 
 
 def observations(
     table: pd.DataFrame, list_date: str, series: str, is_estimate: bool | None = None
 ) -> pd.DataFrame:
-    """Turn a step-1 table (`municipality_code`, `year`, `population`, ...) into observations."""
+    """Turn a step-1 table (`municipality_code`, `year`, `population`, ...) into observations.
+
+    ISTAT counts resident population. A provisional year (`is_estimate`) gets
+    the flag "estimate".
+    """
     return pd.DataFrame(
         {
             "source_code": table["municipality_code"].to_numpy(),
             "ref_date": [f"{year}-01-01" for year in table["year"]],
             "list_date": list_date,
             "population": table["population"].astype("int64").to_numpy(),
-            "is_estimate": (
-                table["is_estimate"].to_numpy() if is_estimate is None else is_estimate
-            ),
+            "concept": "resident",
+            "flags": [
+                "estimate" if flag else ""
+                for flag in (
+                    table["is_estimate"] if is_estimate is None else [is_estimate] * len(table)
+                )
+            ],
             "series": series,
         }
     )

@@ -1,6 +1,7 @@
-# Monthly data refresh (SPEC section 7). Runs the whole pipeline; if ISTAT
-# published a new yearly file or revised a population or boundary file, it
-# opens a pull request with the new site/data/. It never commits to main.
+# Monthly data refresh (SPEC section 7). Runs the whole pipeline for every
+# scope (Italy, Europe, world); if ISTAT, the UN, Eurostat, GISCO or Natural
+# Earth published a new or revised population or boundary file, it opens a
+# pull request with the new site/data/. It never commits to main.
 #
 # Runners share IP addresses, so ISTAT's rate limit may already be used up:
 # a 429 or a block fails the run with the pipeline's message and changes nothing.
@@ -36,15 +37,15 @@ jobs:
       - run: npm ci
         working-directory: site
       - run: uv sync --locked
-      - name: Keep the published manifest for comparison
-        run: cp site/data/manifest.json "$RUNNER_TEMP/previous-manifest.json"
-      - name: Run the pipeline (about 8 minutes, throttled)
+      - name: Keep the published data for comparison
+        run: cp -r site/data "$RUNNER_TEMP/previous-data"
+      - name: Run the pipeline (about 10 minutes, throttled)
         run: uv run popmap build
       - name: Compare with the published release
         id: changes
         run: |
           set +e
-          uv run popmap release-changes "$RUNNER_TEMP/previous-manifest.json" > "$RUNNER_TEMP/changes.md"
+          uv run popmap release-changes "$RUNNER_TEMP/previous-data" > "$RUNNER_TEMP/changes.md"
           code=$?
           set -e
           cat "$RUNNER_TEMP/changes.md"
@@ -55,11 +56,11 @@ jobs:
         if: steps.changes.outputs.release == 'true'
         run: |
           {
-            echo "The monthly run found new or revised ISTAT files:"
+            echo "The monthly run found new or revised source files:"
             echo
             cat "$RUNNER_TEMP/changes.md"
             echo
-            echo "Every validation check passed (data/interim/validation_report.json in the run)."
+            echo "Every validation check passed (data/interim/<scope>/validation_report.json in the run)."
           } > "$RUNNER_TEMP/body.md"
       - name: Open a pull request
         if: steps.changes.outputs.release == 'true'
@@ -67,13 +68,13 @@ jobs:
         with:
           branch: data-refresh
           add-paths: site/data
-          commit-message: Refresh site data from new ISTAT files
-          title: Refresh site data from new ISTAT files
+          commit-message: Refresh site data from new source files
+          title: Refresh site data from new source files
           body-path: ${{ runner.temp }}/body.md
       - name: Keep the validation report
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: validation-report
-          path: data/interim/validation_report.json
+          name: validation-reports
+          path: data/interim/*/validation_report.json
           if-no-files-found: ignore

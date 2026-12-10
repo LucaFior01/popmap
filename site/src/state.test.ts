@@ -1,27 +1,58 @@
 import { describe, expect, it } from "vitest";
-import { type AppState, decodeState, defaultState, encodeState } from "./state";
+import { type AppState, decodeScope, decodeState, defaultState, encodeState, switchScope } from "./state";
 
-const YEARS = Array.from({ length: 25 }, (_, i) => 2002 + i);
-const DEFAULTS = defaultState(YEARS, "en");
+const ITALY = { years: Array.from({ length: 25 }, (_, i) => 2002 + i), levels: ["region", "province"] };
+const WORLD = { years: Array.from({ length: 77 }, (_, i) => 1950 + i), levels: ["country"] };
+const EUROPE = { years: Array.from({ length: 12 }, (_, i) => 2014 + i), levels: ["country", "nuts2", "nuts3"] };
+const DEFAULTS = defaultState("italy", ITALY, "en");
 
 describe("URL state", () => {
   const states: AppState[] = [
     DEFAULTS,
-    { base: 2010, comparison: 2003, level: "region", map: "cartogram", metric: "rate",
+    { scope: "italy", base: 2010, comparison: 2003, level: "region", map: "cartogram", metric: "rate",
       relative: true, scale: "classed", lang: "it" },
-    { base: 2026, comparison: 2026, level: "province", map: "choropleth", metric: "absolute",
-      relative: false, scale: "continuous", lang: "en" },
+    { scope: "italy", base: 2026, comparison: 2026, level: "province", map: "choropleth",
+      metric: "absolute", relative: false, scale: "continuous", lang: "en" },
   ];
 
   it.each(states)("round-trips %o", (state) => {
-    expect(decodeState(encodeState(state), YEARS, DEFAULTS)).toEqual(state);
+    const query = encodeState(state);
+    expect(decodeScope(query)).toBe(state.scope);
+    expect(decodeState(query, ITALY, DEFAULTS)).toEqual(state);
+  });
+
+  it("round-trips a world view", () => {
+    const world: AppState = { ...defaultState("world", WORLD, "it"), base: 1950, metric: "rate" };
+    const query = encodeState(world);
+    expect(decodeScope(query)).toBe("world");
+    expect(decodeState(query, WORLD, defaultState("world", WORLD, "en"))).toEqual(world);
   });
 
   it("falls back to the defaults for missing or invalid values", () => {
-    expect(decodeState("b=1850&level=municipality&metric=x", YEARS, DEFAULTS)).toEqual(DEFAULTS);
+    expect(decodeState("b=1850&level=municipality&metric=x", ITALY, DEFAULTS)).toEqual(DEFAULTS);
   });
 
-  it("starts from the first year to the latest", () => {
-    expect([DEFAULTS.base, DEFAULTS.comparison]).toEqual([2002, 2026]);
+  it("opens Italy for links made before there were other maps", () => {
+    expect(decodeScope("b=2002&t=2026&level=province")).toBe("italy");
+    expect(decodeScope("scope=mars")).toBe("italy");
+  });
+
+  it("starts from the first year to the latest, at the scope's default level", () => {
+    expect([DEFAULTS.base, DEFAULTS.comparison, DEFAULTS.level]).toEqual([2002, 2026, "province"]);
+    expect(defaultState("europe", EUROPE, "en").level).toBe("nuts2");
+    expect(defaultState("world", WORLD, "en").level).toBe("country");
+  });
+});
+
+describe("switching scope", () => {
+  it("keeps years that exist in the new scope and the other settings", () => {
+    const italy: AppState = { ...DEFAULTS, base: 2015, comparison: 2020, map: "cartogram", lang: "it" };
+    const europe = switchScope(italy, "europe", EUROPE);
+    expect(europe).toEqual({ ...italy, scope: "europe", level: "nuts2" });
+  });
+
+  it("falls back to the new scope's first and last years", () => {
+    const world = switchScope({ ...DEFAULTS, base: 1950, comparison: 2026, scope: "world" }, "europe", EUROPE);
+    expect([world.base, world.comparison]).toEqual([2014, 2025]);
   });
 });

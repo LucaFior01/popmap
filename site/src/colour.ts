@@ -18,6 +18,7 @@ export interface ColourScale {
   domain: [number, number, number]; // low, no change, high
   classes: number[]; // class boundaries for a classed scale; empty when continuous
 }
+// Values outside the domain take the colour at its end (the scales clamp).
 
 /** The largest |value − centre| over all values; at least a small positive number. */
 export function largestDeviation(values: Iterable<number>, centre: number): number {
@@ -28,6 +29,29 @@ export function largestDeviation(values: Iterable<number>, centre: number): numb
   return largest > 0 ? largest : 1e-9;
 }
 
+export const OUTLIER_QUANTILE = 0.98;
+export const OUTLIER_RATIO = 3;
+
+/**
+ * The half-width of the colour domain (ADR 0025). Normally the largest
+ * deviation, as ADR 0013 says. But when that is more than `OUTLIER_RATIO`
+ * times the deviation at the 98th percentile, a few extreme units would
+ * wash every other colour out (the Gulf states grew more than 100-fold
+ * since 1950): the domain is then the 98th percentile, and the outliers
+ * take the colour at its end.
+ */
+export function colourDeviation(values: Iterable<number>, centre: number): number {
+  const deviations = [...values]
+    .filter((v) => Number.isFinite(v))
+    .map((v) => Math.abs(v - centre))
+    .sort((a, b) => a - b);
+  const largest = largestDeviation(deviations, 0);
+  if (deviations.length === 0) return largest;
+  const position = Math.min(deviations.length - 1, Math.floor(OUTLIER_QUANTILE * deviations.length));
+  const typical = deviations[position] ?? largest;
+  return typical > 0 && largest > OUTLIER_RATIO * typical ? typical : largest;
+}
+
 // d3's PuOr runs from purple (0) to orange (1); it is reversed here so
 // that decline is orange and growth purple.
 const fromOrangeToPurple = (t: number): string => interpolatePuOr(1 - t);
@@ -36,7 +60,7 @@ export function colourScale(centre: number, deviation: number, type: ScaleType):
   const low = centre - deviation;
   const high = centre + deviation;
   if (type === "continuous") {
-    const scale = scaleDiverging(fromOrangeToPurple).domain([low, centre, high]);
+    const scale = scaleDiverging(fromOrangeToPurple).domain([low, centre, high]).clamp(true);
     return { colour: (v) => scale(v), domain: [low, centre, high], classes: [] };
   }
   const colours = [...(schemePuOr[CLASSES] as readonly string[])].reverse();

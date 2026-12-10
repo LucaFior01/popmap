@@ -1,10 +1,12 @@
 # Italian population change map: specification
 
-Version 1.2, 4 December 2026. Written for Claude Code. Read the whole file before writing any code.
+Version 1.3, 10 December 2026. Written for Claude Code. Read the whole file before writing any code.
 
 Changes in 1.1, after the data-source checks recorded in ADRs 0001–0005: population now comes from ISTAT bulk files, with SDMX as a cross-check (section 5.1). Sardinia's reform took effect on 1 January 2026, giving 110 provinces (section 4.2). The reference municipality list comes from SITUAS at a fixed date (section 4.1).
 
 Changes in 1.2: the reconstruction runs to 2019 and is read from the per-municipality file (ADR 0007, section 5.1).
+
+Changes in 1.3: the site has three maps, called scopes: the world by country (UN WPP), Europe by NUTS region (Eurostat) and Italy (ISTAT, unchanged). See section 4.5 and ADRs 0020–0025. Section 10.2 is now built.
 
 ## 0. How to work on this repo
 
@@ -27,6 +29,8 @@ A public, bilingual (English and Italian) interactive web map of how resident po
 2. **Cartogram.** Each unit drawn at its true shape in the base year, then inflated or deflated in proportion to its population change as the comparison year moves.
 
 The user drags a comparison-year slider and the map updates smoothly.
+
+Since version 1.3 the same two views also exist for the world by country and for Europe by NUTS region (section 4.5).
 
 The proof of concept (PoC) covers 2002 to the latest available year. The architecture must allow two later extensions: Italian census years back to 1861, and other EU countries. Neither is built now, but both shape the design (sections 4 and 10).
 
@@ -90,6 +94,10 @@ Adding a new data source or country must mean adding one adapter module and its 
 ### 4.4 Crosswalk
 
 Build a municipality crosswalk from ISTAT's records of territorial changes (SITUAS and the "Codici dei comuni, delle province e delle regioni" files, including the file pairing old and new Sardinian codes). Each row maps (municipality code, valid from, valid to) to a reference municipality with a weight. Weights are 1 for merges and renames. Splits are rare and need a population-based weight: document the method in an ADR.
+
+### 4.5 Scopes
+
+A scope is one map with its own reference geography, levels, sources, projection and files (ADR 0020). There are three: `world` (UN WPP countries on Natural Earth shapes, ADR 0021), `europe` (Eurostat NUTS 2024 regions from 2014, ADR 0022) and `italy` (ISTAT, sections 4.1–4.4). Each scope is one adapter. The pipeline writes each scope to `site/data/<scope>/` in the shared compact format (ADR 0024), and the site picks the scope from the URL (`scope=`, default `italy`, so old links still open Italy). Units are never mixed across scopes: Italy appears in all three, each time from its own source, and the about panel says which. Each scope uses an equal-area projection (ADR 0023), and its colour scale ignores a handful of extreme units (ADR 0025).
 
 ## 5. Data sources
 
@@ -245,7 +253,9 @@ TypeScript:
 - Over long windows some provinces grow several-fold, so non-contiguous overlaps get severe. Re-evaluate contiguous or Dorling cartograms for long windows.
 - ISTAT also publishes historical boundaries at census dates from 1861 to 1981, in case a "boundaries of the time" view is ever wanted.
 
-### 10.2 Other EU countries
+### 10.2 Other EU countries (built in 1.3, section 4.5)
+
+What was built: the `europe` scope. Italy stays on ISTAT in its own scope rather than switching scheme by country. NUTS version correspondence tables are not needed, because Eurostat already publishes the whole series on NUTS 2024 (ADR 0022). The original notes follow.
 
 - Add a `nuts` scheme and a Eurostat adapter (`demo_r_pjanaggr3` for NUTS 3, plus the NUTS 2 equivalent), GISCO boundaries, an explicit NUTS version, and Eurostat's correspondence tables between NUTS versions.
 - Italy then appears in both schemes. The interface picks the scheme by country, or offers an EU-wide view.

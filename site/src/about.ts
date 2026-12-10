@@ -3,7 +3,7 @@
 // geography and the known series breaks. The CSV button lives here too.
 
 import type { SiteData } from "./data";
-import { dateLabel, locale, t } from "./i18n";
+import { dateLabel, locale, t, type StringKey } from "./i18n";
 import type { Language } from "./state";
 
 function element<K extends keyof HTMLElementTagNameMap>(
@@ -25,9 +25,15 @@ function day(lang: Language, iso: string): string {
   return new Date(iso).toLocaleDateString(locale(lang), { day: "numeric", month: "long", year: "numeric" });
 }
 
+/** How the scope's reference geography is named: a date for Italy, a version elsewhere. */
+export function referenceLabel(data: SiteData, lang: Language): string {
+  const version = data.population.reference_version;
+  return data.scope === "italy" ? dateLabel(lang, Number(version.slice(0, 4))) : version;
+}
+
 export function aboutContent(data: SiteData, lang: Language): HTMLElement[] {
-  const { manifest, population } = data;
-  const reference = dateLabel(lang, Number(population.reference_version.slice(0, 4)));
+  const { manifest, population, scope, table } = data;
+  const reference = referenceLabel(data, lang);
 
   const sources = element("ul");
   for (const source of manifest.sources) {
@@ -44,7 +50,7 @@ export function aboutContent(data: SiteData, lang: Language): HTMLElement[] {
   for (const download of manifest.downloads) {
     const name = download.url.split("/").pop()?.split("?")[0] ?? download.url;
     const item = element("li");
-    const link = element("a", name);
+    const link = element("a", decodeURIComponent(name));
     link.href = download.url;
     item.append(link, ` (${t(lang, "about_retrieved", { date: day(lang, download.retrieved_at) })})`);
     files.append(item);
@@ -52,27 +58,43 @@ export function aboutContent(data: SiteData, lang: Language): HTMLElement[] {
 
   const breaks = element("ul");
   for (const note of population.breaks) breaks.append(element("li", note[lang]));
-  for (const year of population.estimate_years) {
+  for (const year of table.yearsFlagged("estimate")) {
     breaks.append(element("li", t(lang, "about_estimate", { year })));
   }
+  const projections = table.yearsFlagged("projection");
+  if (projections.length > 0) {
+    const years = `${projections[0]}–${projections[projections.length - 1]}`;
+    breaks.append(element("li", t(lang, "about_projection", { year: years })));
+  }
 
-  return [
-    element("p", t(lang, "about_intro", { reference })),
-    section(t(lang, "about_concept"), element("p", t(lang, "about_concept_value"))),
-    section(t(lang, "about_reference"), element("p", t(lang, "about_reference_value", { reference }))),
-    section(t(lang, "about_breaks"), breaks),
+  const { validation } = manifest;
+  const checks = element(
+    "p",
+    t(lang, `about_validation_value_${scope}` as StringKey, {
+      years: validation.eurostat_years ?? "",
+      updated: validation.eurostat_updated ? day(lang, validation.eurostat_updated.slice(0, 10)) : "",
+    }),
+  );
+
+  const parts = [
+    element("p", t(lang, `about_intro_${scope}` as StringKey, { reference })),
+    section(t(lang, "about_concept"), element("p", t(lang, `about_concept_value_${scope}` as StringKey))),
     section(
-      t(lang, "about_validation"),
-      element(
-        "p",
-        t(lang, "about_validation_value", {
-          years: manifest.validation.eurostat_years,
-          updated: day(lang, manifest.validation.eurostat_updated.slice(0, 10)),
-        }),
-      ),
+      t(lang, "about_reference"),
+      element("p", t(lang, `about_reference_value_${scope}` as StringKey, { reference })),
     ),
+  ];
+  if (breaks.childElementCount > 0) parts.push(section(t(lang, "about_breaks"), breaks));
+  parts.push(section(t(lang, "about_validation"), checks));
+  if (manifest.not_shown.length > 0) {
+    const list = element("ul");
+    for (const entry of manifest.not_shown) list.append(element("li", `${entry.name}: ${entry.reason}`));
+    parts.push(section(t(lang, "about_not_shown"), list));
+  }
+  parts.push(
     section(t(lang, "about_sources"), sources),
     section(t(lang, "about_files"), files),
     element("p", t(lang, "about_generated", { date: day(lang, manifest.generated) })),
-  ];
+  );
+  return parts;
 }
