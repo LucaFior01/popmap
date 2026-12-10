@@ -43,7 +43,13 @@ from popmap.raw_cache import store, utc_now_iso
 EUROSTAT_TOLERANCE = 0.001  # 0.1% per unit and year, ADR 0003
 FIRST_EUROSTAT_YEAR = 2002  # complete for Italy from 2002 (ADR 0003)
 SARDINIA = "20"  # ISTAT region code
-REPORT = "validation_report.json"
+REPORT = "validation_report.json"  # the name the export step reads (export.REPORT)
+EUROSTAT_SOURCE = {
+    "name": "Eurostat demo_r_pjanaggr3 (validation only)",
+    "url": "https://ec.europa.eu/eurostat/databrowser/view/demo_r_pjanaggr3/default/table",
+    "licence": "Reuse authorised with acknowledgement of the source, Commission Decision "
+    "2011/833/EU (https://ec.europa.eu/eurostat/web/main/help/copyright-notice)",
+}
 
 
 @dataclass(frozen=True)
@@ -311,7 +317,7 @@ def validate(
         ],
     )
     interim_dir.mkdir(parents=True, exist_ok=True)
-    content = asdict(report) | {"passed": report.passed}
+    content = asdict(report) | {"passed": report.passed, "sources": [EUROSTAT_SOURCE]}
     (interim_dir / REPORT).write_text(
         json.dumps(content, indent=2, ensure_ascii=False, default=str) + "\n", encoding="utf-8"
     )
