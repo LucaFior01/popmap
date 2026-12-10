@@ -3,6 +3,7 @@
 
 import type { MetricName } from "./metrics";
 import { SCOPE_CONFIG, SCOPES, type Scope } from "./scope";
+import { equivalentLevel, nearestYear } from "./zoom";
 
 export type MapType = "choropleth" | "cartogram";
 export type ScaleType = "continuous" | "classed";
@@ -107,12 +108,12 @@ export function decodeState(query: string, options: ScopeOptions, defaults: AppS
  */
 export function switchScope(state: AppState, scope: Scope, options: ScopeOptions): AppState {
   const defaults = defaultState(scope, options, state.lang);
-  const keep = (value: number, fallback: number) => (options.years.includes(value) ? value : fallback);
   return {
     ...state,
     scope,
-    base: keep(state.base, defaults.base),
-    comparison: keep(state.comparison, defaults.comparison),
-    level: options.levels.includes(state.level) ? state.level : defaults.level,
+    // Each year moves to the nearest one the new map has (ADR 0026).
+    base: nearestYear(state.base, options.years),
+    comparison: nearestYear(state.comparison, options.years),
+    level: equivalentLevel(state.level, options.levels) ?? defaults.level,
   };
 }

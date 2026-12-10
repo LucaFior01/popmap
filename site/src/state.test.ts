@@ -45,14 +45,20 @@ describe("URL state", () => {
 });
 
 describe("switching scope", () => {
-  it("keeps years that exist in the new scope and the other settings", () => {
+  it("keeps years that exist in the new scope, the closest level and the other settings", () => {
     const italy: AppState = { ...DEFAULTS, base: 2015, comparison: 2020, map: "cartogram", lang: "it" };
     const europe = switchScope(italy, "europe", EUROPE);
-    expect(europe).toEqual({ ...italy, scope: "europe", level: "nuts2" });
+    expect(europe).toEqual({ ...italy, scope: "europe", level: "nuts3" });
+    expect(switchScope({ ...italy, level: "region" }, "europe", EUROPE).level).toBe("nuts2");
   });
 
-  it("falls back to the new scope's first and last years", () => {
+  it("moves each year to the nearest one the new scope has", () => {
     const world = switchScope({ ...DEFAULTS, base: 1950, comparison: 2026, scope: "world" }, "europe", EUROPE);
     expect([world.base, world.comparison]).toEqual([2014, 2025]);
+  });
+
+  it("uses the new scope's default level when there is no close one", () => {
+    const world = switchScope({ ...DEFAULTS, level: "nuts3", scope: "europe" }, "world", WORLD);
+    expect(world.level).toBe("country");
   });
 });
