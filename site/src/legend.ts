@@ -15,6 +15,8 @@ export function renderLegend(
   metric: MetricName,
   relative: boolean,
   lang: Language,
+  total: string, // what "relative to" compares with: "Italy", "the world"
+  beyond: { low: boolean; high: boolean }, // some values lie beyond that end of the domain
 ): void {
   const [low, centre, high] = scale.domain;
   const stops =
@@ -35,16 +37,22 @@ export function renderLegend(
 
   const labels = document.createElement("div");
   labels.className = "legend-labels";
-  for (const value of [low, centre, high]) {
+  // When outliers lie beyond the domain (ADR 0025), the ends read "≤ …" and "≥ …".
+  const prefixes = [beyond.low ? "≤ " : "", "", beyond.high ? "≥ " : ""];
+  [low, centre, high].forEach((value, i) => {
     const label = document.createElement("span");
-    label.textContent = formatMetric(lang, metric, value);
+    label.textContent = `${prefixes[i]}${formatMetric(lang, metric, value)}`;
     labels.append(label);
-  }
+  });
 
   const meaning = document.createElement("div");
   meaning.className = "legend-labels legend-meaning";
   const words = relative
-    ? [t(lang, "legend_relative_decline"), t(lang, "legend_no_change"), t(lang, "legend_relative_growth")]
+    ? [
+        t(lang, "legend_relative_decline", { total }),
+        t(lang, "legend_no_change"),
+        t(lang, "legend_relative_growth", { total }),
+      ]
     : [t(lang, "legend_decline"), t(lang, "legend_no_change"), t(lang, "legend_growth")];
   for (const word of words) {
     const label = document.createElement("span");

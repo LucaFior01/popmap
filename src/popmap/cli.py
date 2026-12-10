@@ -1,19 +1,28 @@
 """Command-line entry point: `uv run popmap <command>`.
 
-Each pipeline step (SPEC section 7) has a subcommand, and `build` runs
-them all in order, from a clean checkout to the files in `site/data/`.
-Paths are relative to the directory the command is run from, normally the
-repository root.
+Each step of the Italy pipeline (SPEC section 7) has a subcommand. `build`
+runs every step of every scope (ADR 0020), from a clean checkout to the
+files in `site/data/<scope>/`; `build --scope world` runs one scope. The
+World and Europe scopes have few, fast steps, so they have no subcommands
+of their own. Paths are relative to the directory the command is run from,
+normally the repository root.
 """
 
 import argparse
 import sys
 from collections.abc import Callable
+from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 from popmap.adapter import GeographyAdapter
 from popmap.build_crosswalk import build_crosswalk
 from popmap.crosswalk import CrosswalkError
+from popmap.europe.adapter import EuropeAdapter, EuropeAdapterError
+from popmap.europe.fetch import POPULATION_URL as EUROPE_POPULATION_URL
+from popmap.europe.fetch import fetch_europe
+from popmap.europe.gisco import GiscoFormatError
+from popmap.europe.validate import validate_europe
 from popmap.eurostat import EurostatFormatError
 from popmap.export import ExportError, export
 from popmap.fetch_boundaries import fetch_boundaries
@@ -31,12 +40,22 @@ from popmap.istat.situas import SITUAS_URL, SituasFormatError
 from popmap.manifest import compare_downloads, load_previous_downloads
 from popmap.raw_cache import DownloadRecord
 from popmap.validate import ValidationError, validate
+from popmap.world.adapter import WorldAdapter, WorldAdapterError
+from popmap.world.fetch import fetch_world
+from popmap.world.natural_earth import NaturalEarthFormatError
+from popmap.world.validate import validate_world
+from popmap.world.wpp import WppFormatError
 
-RAW_DIR = Path("data/raw")
-INTERIM_DIR = Path("data/interim")
-SITE_DATA_DIR = Path("site/data")
+SCOPES = ["italy", "europe", "world"]  # ADR 0020
+RAW_DIR = Path("data/raw")  # shared by every scope: files are keyed by checksum
+INTERIM_ROOT = Path("data/interim")
+SITE_DATA_ROOT = Path("site/data")
+INTERIM_DIR = INTERIM_ROOT / "italy"  # the Italy steps' own folder
+SITE_DATA_DIR = SITE_DATA_ROOT / "italy"
 MANIFEST = SITE_DATA_DIR / "manifest.json"
 DEMO_SITE = "https://demo.istat.it/"  # every population file comes from here
+# The UN, Eurostat and GISCO publish no rate limit; one request a second is polite.
+OTHER_SOURCES_INTERVAL_S = 1.0
 
 # Failures that mean "the source is unreachable, no longer looks as expected,
 # or disagrees with itself". They end the run with their message and leave
@@ -51,13 +70,18 @@ SOURCE_PROBLEMS = (
     SituasFormatError,
     CrosswalkError,
     SardiniaCodesError,
+    WppFormatError,
+    NaturalEarthFormatError,
+    WorldAdapterError,
+    GiscoFormatError,
+    EuropeAdapterError,
+    EurostatFormatError,
 )
 # Failures of the pipeline's own checks, or a step run before the ones it needs.
 PIPELINE_PROBLEMS = (
     *SOURCE_PROBLEMS,
     HarmoniseError,
     ValidationError,
-    EurostatFormatError,
     ExportError,
     FileNotFoundError,
 )
@@ -87,31 +111,43 @@ def report_changes(records: list[DownloadRecord], owned: Callable[[str], bool]) 
 
 
 def is_release_file(url: str) -> bool:
-    """A bulk file whose change is a new release (SPEC section 7): population or boundaries.
+    """A file whose change is a new release (SPEC section 7): population or boundaries.
 
-    SITUAS reports and Eurostat are left out: they change every month without
-    changing the map (SITUAS lists events after the reference date, Eurostat
-    only validates).
+    For Italy, ISTAT's bulk population files and boundary file; SITUAS
+    reports and the Eurostat validation table are left out, since they
+    change every month without changing the map. For Europe and the world,
+    every population and boundary file, but not the lists used to find them.
     """
-    return url.startswith(DEMO_SITE) or bool(GENERALISED_FILE.search(url))
+    return (
+        url.startswith(DEMO_SITE)
+        or bool(GENERALISED_FILE.search(url))
+        or url.startswith(EUROPE_POPULATION_URL)
+        or url.endswith((".csv.gz", "_update.zip", ".gpkg", "admin_0_countries.zip"))
+    )
 
 
 NO_RELEASE = 3  # exit code of `release-changes` when nothing new was published
 
 
 def run_release_changes(previous: Path) -> int:
-    """Compare the release files of `previous` with the current manifest, as a Markdown list.
+    """Compare the release files of an earlier `site/data/` with the current one, as Markdown.
 
-    Exit code 0 when something changed, `NO_RELEASE` when nothing did, so the
-    scheduled workflow can decide whether to open a pull request.
+    `previous` is a copy of `site/data/` from the last release, with one
+    folder per scope. Exit code 0 when something changed, `NO_RELEASE` when
+    nothing did, so the scheduled workflow can decide whether to open a
+    pull request.
     """
-    old = [r for r in load_previous_downloads(previous) if is_release_file(r.url)]
-    new = [r for r in load_previous_downloads(MANIFEST) if is_release_file(r.url)]
-    changes = compare_downloads(old, new)
+    changes = []
+    for scope in SCOPES:
+        old = load_previous_downloads(previous / scope / "manifest.json")
+        new = load_previous_downloads(SITE_DATA_ROOT / scope / "manifest.json")
+        changes += compare_downloads(
+            [r for r in old if is_release_file(r.url)], [r for r in new if is_release_file(r.url)]
+        )
     for change in changes:
         print(f"- {change.describe()}")
     if not changes:
-        print("No new or revised ISTAT population or boundary files.")
+        print("No new or revised population or boundary files.")
         return NO_RELEASE
     return 0
 
@@ -161,7 +197,7 @@ def run_harmonise() -> int:
     print(
         f"Harmonised {len(table)} rows onto {adapter.reference_version()}: "
         f"Italy {first['population']:,} ({first['year']}) to {last['population']:,} "
-        f"({last['year']}{', estimate' if last['is_estimate'] else ''})"
+        f"({last['year']}{', ' + last['flags'] if last['flags'] else ''})"
     )
     return 0
 
@@ -176,20 +212,65 @@ def run_validate() -> int:
 
 
 def run_export() -> int:
-    """Write the site's data files from the validated tables."""
-    manifest = export(IstatAdapter(INTERIM_DIR), INTERIM_DIR, SITE_DATA_DIR)
-    for name, record in manifest["artefacts"].items():
-        print(f"  {SITE_DATA_DIR / name}: {record['bytes']:,} bytes")
+    """Write the Italy scope's data files from the validated tables."""
+    print_artefacts(export(IstatAdapter(INTERIM_DIR), INTERIM_DIR, SITE_DATA_DIR), SITE_DATA_DIR)
     return 0
 
 
-def run_build() -> int:
-    """Every step in order; the first failure stops the run and keeps the last good data."""
+def print_artefacts(manifest: dict[str, Any], folder: Path) -> None:
+    """One line per exported file, with its size."""
+    for name, record in manifest["artefacts"].items():
+        print(f"  {folder / name}: {record['bytes']:,} bytes")
+
+
+def print_checks(report: dict[str, Any]) -> None:
+    """One line per validation check."""
+    for check in report["checks"]:
+        print(f"  {'ok  ' if check['passed'] else 'FAIL'} {check['name']}: {check['summary']}")
+
+
+def build_italy() -> None:
+    """Every Italy step in order (about 8 minutes, throttled)."""
     for name, (function, _) in COMMANDS.items():
-        if name == "build":
-            continue
         print(f"== popmap {name}", flush=True)
         function()
+
+
+def build_world() -> None:
+    """Fetch, harmonise, validate and export the World scope (under a minute)."""
+    interim, site = INTERIM_ROOT / "world", SITE_DATA_ROOT / "world"
+    last_year = datetime.now(UTC).year  # 1 January of this year is the last date shown
+    sources = fetch_world(ThrottledClient(OTHER_SOURCES_INTERVAL_S), RAW_DIR, interim, last_year)
+    print(f"WPP {sources['wpp_edition']}, years to {last_year}")
+    adapter = WorldAdapter(interim)
+    harmonise(adapter, interim)
+    print_checks(validate_world(interim))
+    print_artefacts(export(adapter, interim, site), site)
+
+
+def build_europe() -> None:
+    """Fetch, harmonise, validate and export the Europe scope (under a minute)."""
+    interim, site = INTERIM_ROOT / "europe", SITE_DATA_ROOT / "europe"
+    sources = fetch_europe(ThrottledClient(OTHER_SOURCES_INTERVAL_S), RAW_DIR, interim)
+    print(f"NUTS {sources['nuts_version']}, Eurostat updated {sources['eurostat_updated']}")
+    adapter = EuropeAdapter(interim)
+    harmonise(adapter, interim)
+    print_checks(validate_europe(interim))
+    print_artefacts(export(adapter, interim, site), site)
+
+
+BUILDS: dict[str, Callable[[], None]] = {
+    "italy": build_italy,
+    "europe": build_europe,
+    "world": build_world,
+}
+
+
+def run_build(scopes: list[str]) -> int:
+    """Build each scope in turn; the first failure stops the run and keeps the last good data."""
+    for scope in scopes:
+        print(f"=== scope {scope}", flush=True)
+        BUILDS[scope]()
     return 0
 
 
@@ -217,9 +298,8 @@ COMMANDS: dict[str, tuple[Callable[[], int], str]] = {
     ),
     "export": (
         run_export,
-        "write site/data/: population table, TopoJSON, manifest (needs validate and mapshaper)",
+        "write site/data/italy/: population, TopoJSON, manifest (needs validate and mapshaper)",
     ),
-    "build": (run_build, "run every step above in order (about 8 minutes, throttled)"),
 }
 
 
@@ -228,17 +308,25 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="popmap", description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     for name, (_, help_text) in COMMANDS.items():
-        commands.add_parser(name, help=help_text)
+        commands.add_parser(name, help=f"Italy: {help_text}")
+    build = commands.add_parser(
+        "build", help="build every scope, or those given with --scope (Italy takes 8 minutes)"
+    )
+    build.add_argument(
+        "--scope", action="append", choices=SCOPES, help="a scope to build (repeatable)"
+    )
     changes = commands.add_parser(
         "release-changes",
-        help="list new or revised ISTAT bulk files since an earlier manifest (exit 3 if none)",
+        help="list new or revised source files since an earlier site/data/ (exit 3 if none)",
     )
-    changes.add_argument("previous", type=Path, help="the manifest.json of the last release")
+    changes.add_argument("previous", type=Path, help="a copy of site/data/ from the last release")
     args = parser.parse_args(argv)
     if args.command == "release-changes":
         return run_release_changes(args.previous)
 
     try:
+        if args.command == "build":
+            return run_build(args.scope or SCOPES)
         return COMMANDS[args.command][0]()
     except PIPELINE_PROBLEMS as error:
         print(f"popmap {args.command} failed; previous outputs are unchanged.", file=sys.stderr)
