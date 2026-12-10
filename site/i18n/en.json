@@ -12,7 +12,7 @@
   "level_province": "Provinces",
   "map_type": "Map type",
   "map_choropleth": "Choropleth",
-  "map_cartogram": "Cartogram",
+  "map_cartogram": "Cartogram (change)",
   "metric": "Measure",
   "metric_index": "Index (base = 100)",
   "metric_percent": "% change",
@@ -104,5 +104,9 @@
   "about_projection": "{year} is a UN projection, not an estimate from data.",
   "to_total_italy": "Italy",
   "to_total_europe": "the regions shown",
-  "to_total_world": "the world"
+  "to_total_world": "the world",
+  "map_population": "Cartogram (population)",
+  "population_note": "Each area is drawn in proportion to its population on {comparison}; neighbours stay attached, so shapes stretch. Dashed outlines show the same map on {base}. Colours show the change, as on the choropleth. Zooming in does not switch to a more detailed map here: use the Map control.",
+  "population_loading": "Loading the population cartogram…",
+  "population_left_out": "{count} areas outside the map's frame are not part of this cartogram."
 }
