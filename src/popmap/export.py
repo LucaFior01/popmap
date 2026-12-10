@@ -1,21 +1,22 @@
-"""Pipeline step 6: write the files the website reads (SPEC section 7, ADR 0011).
+"""Pipeline step 6: write the files the website reads (SPEC section 7, ADRs 0011, 0020, 0024).
 
-Writes to `site/data/`:
+Writes to the scope's folder, `site/data/<scope>/`:
 
-- `population.json`: one tidy row per unit and year, at the levels shown on
-  the map plus Italy (for the "relative to Italy" toggle), with the list of
-  known series breaks.
-- `region.topo.json`, `province.topo.json`: the shapes, simplified with
+- `population.json`, format 2 (ADR 0024): the list of observations (dates,
+  concept, flags), and for every unit on the map one array of populations
+  aligned with that list, `null` where there is no figure.
+- `<level>.topo.json` for each map level: the shapes, simplified with
   mapshaper so neighbours keep sharing borders. Each shape carries its
-  `unit_id`, `code`, `name` and its area centroid, computed in UTM 32N on
-  ISTAT's unsimplified shape and then converted to longitude and latitude.
+  `unit_id`, `code`, names and its area centroid, computed in the adapter's
+  projected (equal-area or UTM) system on the unsimplified shape and then
+  converted to longitude and latitude.
 - `manifest.json`: sources, licences, every downloaded file, versions,
   the reference geography and a checksum of each exported file.
 
-It refuses to run unless the validation report says every check passed, so
-a site is never built from data that failed validation. It also checks that
-each TopoJSON file holds exactly the units of its level in the population
-table (SPEC section 9).
+It refuses to run unless the scope's validation report says every check
+passed, so a site is never built from data that failed validation. It also
+checks that each TopoJSON file holds exactly the units of its level in the
+population file (SPEC section 9).
 """
 
 import hashlib
@@ -30,14 +31,14 @@ from typing import Any
 import geopandas as gpd
 import pandas as pd
 
-from popmap import validate as step5
-from popmap.adapter import GeographyAdapter
+from popmap.adapter import GeographyAdapter, split_flags
 from popmap.harmonise import HARMONISED_TABLE
 from popmap.manifest import downloads_to_json
 from popmap.raw_cache import DownloadRecord, utc_now_iso
 
-MAP_LEVELS = ["region", "province"]  # levels drawn on the map
-EXPORT_LEVELS = ["country", *MAP_LEVELS]
+FORMAT = 2  # of population.json (ADR 0024)
+REPORT = "validation_report.json"  # written by each scope's validation step
+VALIDATION_DOWNLOADS = "validation_downloads.json"
 WGS84 = "EPSG:4326"
 SIMPLIFY = "15%"  # share of vertices kept by mapshaper (ADR 0011)
 QUANTIZATION = "1e5"  # TopoJSON grid: about 10 m across Italy (ADR 0011)
@@ -45,60 +46,95 @@ MAX_TOPOJSON_BYTES = 500_000  # SPEC section 5.3
 LAYER = "units"  # object name inside each TopoJSON file
 MAPSHAPER_IN_SITE = Path("site/node_modules/.bin/mapshaper")
 
-# The method change between the reconstruction (to 2018) and POSAS (from 2019),
-# SPEC section 5.1. `before` and `after` are the two years either side.
-SERIES_BREAKS = [
-    {
-        "before": 2018,
-        "after": 2019,
-        "en": "From 2019 figures come from the permanent census; up to 2018 from ISTAT's "
-        "intercensal reconstruction.",
-        "it": "Dal 2019 i dati provengono dal censimento permanente; fino al 2018 dalla "
-        "ricostruzione intercensuaria dell'ISTAT.",
-    }
-]
-
-EUROSTAT_SOURCE = {
-    "name": "Eurostat demo_r_pjanaggr3 (validation only)",
-    "url": "https://ec.europa.eu/eurostat/databrowser/view/demo_r_pjanaggr3/default/table",
-    "licence": "Reuse authorised with acknowledgement of the source, Commission Decision "
-    "2011/833/EU (https://ec.europa.eu/eurostat/web/main/help/copyright-notice)",
-}
-
 
 class ExportError(RuntimeError):
     """The data cannot be exported: validation failed, a tool is missing, or a check broke."""
 
 
-def population_rows(table: pd.DataFrame) -> list[dict[str, Any]]:
-    """The tidy rows of `population.json`: unit_id, level, year, population, flags."""
-    rows = table[table["level"].isin(EXPORT_LEVELS)].sort_values(["level", "code", "year"])
-    return [
-        {
-            "unit_id": str(unit_id),
-            "level": str(level),
-            "year": int(year),
-            "population": int(population),
-            "flags": ["estimate"] if is_estimate else [],
-        }
-        for unit_id, level, year, population, is_estimate in zip(
-            rows["unit_id"],
-            rows["level"],
-            rows["year"].astype("int64"),
-            rows["population"].astype("int64"),
-            rows["is_estimate"].astype(bool),
-            strict=True,
+def population_file(
+    table: pd.DataFrame, map_levels: list[str], header: dict[str, Any]
+) -> dict[str, Any]:
+    """The content of `population.json`, format 2 (ADR 0024), for the map levels of `table`.
+
+    A flag shared by every unit of a date (ISTAT's estimate year, the UN's
+    projections) is written once on the observation; any other flag is
+    written on the unit, keyed by the observation's position.
+    """
+    rows = table[table["level"].isin(map_levels)]
+    dates = (
+        rows.groupby("ref_date")
+        .agg(year=("year", "first"), concept=("concept", "first"), series=("series", "first"))
+        .sort_index()
+    )
+    position = {str(date): i for i, date in enumerate(dates.index)}
+    units_per_level = rows.groupby("level")["code"].nunique()
+
+    observations = []
+    shared: dict[str, set[str]] = {}
+    for date, row in dates.iterrows():
+        on_date = rows[rows["ref_date"] == date]
+        flag_sets = [set(split_flags(f)) for f in on_date["flags"]]
+        # A flag is shared when every map unit (not only those with a figure) carries it.
+        complete = len(on_date) == int(units_per_level.sum())
+        common = set.intersection(*flag_sets) if flag_sets and complete else set()
+        shared[str(date)] = common
+        observations.append(
+            {
+                "year": int(row["year"]),
+                "ref_date": str(date),
+                "concept": str(row["concept"]),
+                "series": str(row["series"]),
+                "flags": sorted(common),
+            }
         )
-    ]
+
+    units = []
+    for level in map_levels:
+        units += [
+            unit_entry(str(unit_id), level, group, position, shared)
+            for unit_id, group in rows[rows["level"] == level].groupby("unit_id", sort=True)
+        ]
+    return {"format": FORMAT, **header, "levels": map_levels, "observations": observations} | {
+        "units": units
+    }
+
+
+def unit_entry(
+    unit_id: str,
+    level: str,
+    group: pd.DataFrame,
+    position: dict[str, int],
+    shared: dict[str, set[str]],
+) -> dict[str, Any]:
+    """One unit of `population.json`: its values aligned with the observations, and own flags."""
+    values: list[int | None] = [None] * len(position)
+    flags: dict[str, list[str]] = {}
+    for date, population, unit_flags in zip(
+        group["ref_date"], group["population"], group["flags"], strict=True
+    ):
+        i = position[str(date)]
+        values[i] = int(population)
+        own = sorted(set(split_flags(str(unit_flags))) - shared[str(date)])
+        if own:
+            flags[str(i)] = own
+    unit: dict[str, Any] = {"id": unit_id, "level": level, "values": values}
+    if flags:
+        unit["flags"] = flags
+    return unit
 
 
 def unit_features(
     shapes: gpd.GeoDataFrame, units: pd.DataFrame, level: str, scheme: str, version: str
 ) -> gpd.GeoDataFrame:
-    """One level's shapes in WGS84, with id, name, parent and UTM area centroid as properties."""
+    """One level's shapes in WGS84, with id, names, parent and area centroid as properties.
+
+    The centroid is computed in the shapes' own projected system (UTM 32N for
+    Italy, an equal-area projection for the world and Europe, ADR 0023).
+    `name_en` and `name_it` are written only for levels where some unit has them.
+    """
     if shapes.crs is None or not shapes.crs.is_projected:
         raise ExportError(f"{level} shapes must be in a projected CRS to compute centroids")
-    names = units[units["level"] == level].set_index("code")[["name", "parent_code"]]
+    names = units[units["level"] == level].set_index("code")
     centroids = gpd.GeoSeries(shapes.geometry.centroid, crs=shapes.crs).to_crs(WGS84)
     features = gpd.GeoDataFrame(
         {
@@ -112,6 +148,9 @@ def unit_features(
         geometry=shapes.geometry.to_crs(WGS84).to_numpy(),
         crs=WGS84,
     )
+    for column in ("name_en", "name_it"):
+        if column in names and names[column].notna().any():
+            features[column] = shapes["code"].map(names[column]).to_numpy()
     if features["name"].isna().any():
         raise ExportError(
             f"{level} shapes with no unit: {list(features.loc[features['name'].isna(), 'code'])}"
@@ -152,9 +191,9 @@ def topojson_unit_ids(path: Path) -> set[str]:
     return {g["properties"]["unit_id"] for g in topology["objects"][LAYER]["geometries"]}
 
 
-def check_topojson(path: Path, rows: list[dict[str, Any]], level: str) -> None:
-    """The file holds exactly the level's units in the population table, and is small enough."""
-    in_table = {row["unit_id"] for row in rows if row["level"] == level}
+def check_topojson(path: Path, population: dict[str, Any], level: str) -> None:
+    """The file holds exactly the level's units in the population file, and is small enough."""
+    in_table = {unit["id"] for unit in population["units"] if unit["level"] == level}
     in_file = topojson_unit_ids(path)
     if in_table != in_file:
         raise ExportError(
@@ -173,14 +212,38 @@ def file_record(path: Path) -> dict[str, Any]:
 
 
 def read_validation(interim_dir: Path) -> dict[str, Any]:
-    """The validation report, if it says every check passed; otherwise `ExportError`."""
-    path = interim_dir / step5.REPORT
+    """The scope's validation report, if it says every check passed; otherwise `ExportError`."""
+    path = interim_dir / REPORT
     if not path.exists():
-        raise ExportError(f"{path} is missing: run `popmap validate` first")
+        raise ExportError(f"{path} is missing: run the validation step first")
     report: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
     if not report.get("passed"):
         raise ExportError(f"The last validation failed (see {path}); nothing is exported")
     return report
+
+
+def validation_summary(report: dict[str, Any]) -> dict[str, Any]:
+    """What the manifest says about the validation: one line per check, and its source dates."""
+    summary = {
+        "passed": True,
+        "checks": [
+            {"name": check["name"], "summary": check["summary"]} for check in report["checks"]
+        ],
+    }
+    for key in ("eurostat_updated", "eurostat_years"):
+        if key in report:
+            summary[key] = report[key]
+    return summary
+
+
+def write_json(path: Path, content: object, compact: bool) -> None:
+    """Write `content` as UTF-8 JSON: compact for the site's data, indented for people."""
+    text = (
+        json.dumps(content, ensure_ascii=False, separators=(",", ":"))
+        if compact
+        else json.dumps(content, indent=2, ensure_ascii=False) + "\n"
+    )
+    path.write_text(text, encoding="utf-8")
 
 
 def export(
@@ -190,64 +253,64 @@ def export(
     mapshaper: Callable[[], str] = find_mapshaper,
     now: Callable[[], str] = utc_now_iso,
 ) -> dict[str, Any]:
-    """Write every site data file and return the manifest."""
+    """Write every data file of the adapter's scope to `site_data_dir` and return the manifest."""
     validation = read_validation(interim_dir)
     table = pd.read_parquet(interim_dir / HARMONISED_TABLE)
     units = adapter.units()
+    metadata = adapter.metadata()
     scheme, version = adapter.scheme, adapter.reference_version()
-    rows = population_rows(table)
-    years = sorted({row["year"] for row in rows})
-    estimates = sorted({row["year"] for row in rows if "estimate" in row["flags"]})
+    population = population_file(
+        table,
+        adapter.map_levels,
+        {
+            "scope": adapter.scope,
+            "scheme": scheme,
+            "reference_version": version,
+            "breaks": metadata.breaks,
+        },
+    )
+    observations = population["observations"]
+    years = [o["year"] for o in observations]
+    flagged = {
+        flag: [o["year"] for o in observations if flag in o["flags"]]
+        for flag in ("estimate", "projection")
+    }
 
     command = mapshaper()
     site_data_dir.mkdir(parents=True, exist_ok=True)
     population_path = site_data_dir / "population.json"
-    population = {
-        "reference_version": version,
-        "years": years,
-        "estimate_years": estimates,
-        "breaks": SERIES_BREAKS,
-        "rows": rows,
-    }
-    population_path.write_text(
-        json.dumps(population, ensure_ascii=False, separators=(",", ":")), encoding="utf-8"
-    )
+    write_json(population_path, population, compact=True)
 
     shapes = adapter.boundaries()
     artefacts = {"population.json": file_record(population_path)}
-    for level in MAP_LEVELS:
+    for level in adapter.map_levels:
         path = site_data_dir / f"{level}.topo.json"
         run_mapshaper(unit_features(shapes[level], units, level, scheme, version), path, command)
-        check_topojson(path, rows, level)
+        check_topojson(path, population, level)
         artefacts[path.name] = file_record(path)
 
-    metadata = adapter.metadata()
     validation_downloads = json.loads(
-        (interim_dir / step5.DOWNLOADS_LIST).read_text(encoding="utf-8")
+        (interim_dir / VALIDATION_DOWNLOADS).read_text(encoding="utf-8")
     )
     downloads = [*metadata.downloads, *(DownloadRecord(**e) for e in validation_downloads)]
     manifest = {
         "generated": now(),
+        "scope": adapter.scope,
         "reference_geography": {
             "scheme": scheme,
             "version": version,
-            "levels": MAP_LEVELS,
+            "levels": adapter.map_levels,
             "nuts_version": metadata.nuts_version,
         },
         "population_concept": metadata.population_concept,
         "date_convention": metadata.date_convention,
-        "years": {"first": years[0], "last": years[-1], "estimates": estimates},
-        "breaks": SERIES_BREAKS,
-        "sources": [*metadata.sources, EUROSTAT_SOURCE],
-        "validation": {
-            "passed": True,
-            "eurostat_updated": validation["eurostat_updated"],
-            "eurostat_years": validation["eurostat_years"],
-        },
+        "years": {"first": years[0], "last": years[-1], **flagged},
+        "breaks": metadata.breaks,
+        "sources": [*metadata.sources, *validation.get("sources", [])],
+        "not_shown": metadata.not_shown,
+        "validation": validation_summary(validation),
         "artefacts": artefacts,
         "downloads": downloads_to_json(downloads),
     }
-    (site_data_dir / "manifest.json").write_text(
-        json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
-    )
+    write_json(site_data_dir / "manifest.json", manifest, compact=False)
     return manifest

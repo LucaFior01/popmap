@@ -161,7 +161,7 @@ def run_harmonise() -> int:
     print(
         f"Harmonised {len(table)} rows onto {adapter.reference_version()}: "
         f"Italy {first['population']:,} ({first['year']}) to {last['population']:,} "
-        f"({last['year']}{', estimate' if last['is_estimate'] else ''})"
+        f"({last['year']}{', ' + last['flags'] if last['flags'] else ''})"
     )
     return 0
 
