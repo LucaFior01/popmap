@@ -1,19 +1,21 @@
 {
-  "_comment": "Shared by tests/test_metrics.py and site/src/metrics.test.ts (SPEC section 6). Expected values were worked out by hand; annualised is null where undefined (t = b).",
+  "_comment": "Shared by tests/test_metrics.py and site/src/metrics.test.ts (SPEC section 6). Expected values were worked out by hand; annualised is null where undefined (t = b). base and comparison are the year labels (for breaks); the annualised rate uses the exact time between base_date and comparison_date, in years (ADR 0015).",
   "tolerance": 1e-9,
-  "breaks": [[2018, 2019]],
+  "breaks": [[2001, 2002], [2018, 2019]],
+  "decimal_years": [
+    ["2002-01-01", 2002],
+    ["1951-11-04", 1951.841095890411],
+    ["2000-03-01", 2000.1639344262296],
+    ["2001-12-31", 2001.9972602739726]
+  ],
   "cases": [
-    {"p_base": 1000, "p_comparison": 1000, "base": 2010, "comparison": 2010, "national_index": 100,
-     "index": 100, "percent_change": 0, "absolute_change": 0, "annualised": null, "relative_index": 100, "spans_break": false},
-    {"p_base": 1000, "p_comparison": 1210, "base": 2010, "comparison": 2012, "national_index": 110,
-     "index": 121, "percent_change": 21, "absolute_change": 210, "annualised": 0.1, "relative_index": 110, "spans_break": false},
-    {"p_base": 1210, "p_comparison": 1000, "base": 2012, "comparison": 2010, "national_index": 100,
-     "index": 82.64462809917356, "percent_change": -17.35537190082644, "absolute_change": -210, "annualised": 0.1, "relative_index": 82.64462809917356, "spans_break": false},
-    {"p_base": 800, "p_comparison": 400, "base": 2002, "comparison": 2026, "national_index": 50,
-     "index": 50, "percent_change": -50, "absolute_change": -400, "annualised": -0.02846805884639414, "relative_index": 100, "spans_break": true},
-    {"p_base": 2000, "p_comparison": 2000, "base": 2019, "comparison": 2025, "national_index": 125,
-     "index": 100, "percent_change": 0, "absolute_change": 0, "annualised": 0, "relative_index": 80, "spans_break": false},
-    {"p_base": 500, "p_comparison": 520, "base": 2018, "comparison": 2019, "national_index": 104,
-     "index": 104, "percent_change": 4, "absolute_change": 20, "annualised": 0.04, "relative_index": 100, "spans_break": true}
+    {"p_base": 1000, "p_comparison": 1000, "base": 2010, "comparison": 2010, "national_index": 100, "index": 100, "percent_change": 0, "absolute_change": 0, "annualised": null, "relative_index": 100, "spans_break": false, "base_date": "2010-01-01", "comparison_date": "2010-01-01"},
+    {"p_base": 1000, "p_comparison": 1210, "base": 2010, "comparison": 2012, "national_index": 110, "index": 121, "percent_change": 21, "absolute_change": 210, "annualised": 0.1, "relative_index": 110, "spans_break": false, "base_date": "2010-01-01", "comparison_date": "2012-01-01"},
+    {"p_base": 1210, "p_comparison": 1000, "base": 2012, "comparison": 2010, "national_index": 100, "index": 82.64462809917356, "percent_change": -17.35537190082644, "absolute_change": -210, "annualised": 0.1, "relative_index": 82.64462809917356, "spans_break": false, "base_date": "2012-01-01", "comparison_date": "2010-01-01"},
+    {"p_base": 800, "p_comparison": 400, "base": 2002, "comparison": 2026, "national_index": 50, "index": 50, "percent_change": -50, "absolute_change": -400, "annualised": -0.02846805884639414, "relative_index": 100, "spans_break": true, "base_date": "2002-01-01", "comparison_date": "2026-01-01"},
+    {"p_base": 2000, "p_comparison": 2000, "base": 2019, "comparison": 2025, "national_index": 125, "index": 100, "percent_change": 0, "absolute_change": 0, "annualised": 0, "relative_index": 80, "spans_break": false, "base_date": "2019-01-01", "comparison_date": "2025-01-01"},
+    {"p_base": 500, "p_comparison": 520, "base": 2018, "comparison": 2019, "national_index": 104, "index": 104, "percent_change": 4, "absolute_change": 20, "annualised": 0.04, "relative_index": 100, "spans_break": true, "base_date": "2018-01-01", "comparison_date": "2019-01-01"},
+    {"p_base": 1000, "p_comparison": 2000, "base": 1951, "comparison": 2002, "base_date": "1951-11-04", "comparison_date": "2002-01-01", "national_index": 125, "index": 200, "percent_change": 100, "absolute_change": 1000, "annualised": 0.01391494969624496, "relative_index": 160, "spans_break": true},
+    {"p_base": 2000, "p_comparison": 2000, "base": 1991, "comparison": 2001, "base_date": "1991-10-20", "comparison_date": "2001-10-21", "national_index": 100, "index": 100, "percent_change": 0, "absolute_change": 0, "annualised": 0, "relative_index": 100, "spans_break": false}
   ]
 }
