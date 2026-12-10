@@ -39,4 +39,4 @@ Population on 1 January (option 2), so every scope has the same date convention.
 
 - The units are the UN's areas, which are not all sovereign states (for example Hong Kong, Puerto Rico, Western Sahara). Names come from Natural Earth's `NAME_EN` field; the about panel says the boundaries do not imply any opinion on the status of a territory.
 - Each new WPP edition (July 2027) is a new release file for the monthly run.
-- Validation: the sum of the map's countries equals WPP's own World total within 0.01% (the difference is Gibraltar and Tokelau).
+- Validation: the sum of the map's countries, plus the areas not shown (Gibraltar and Tokelau), equals WPP's own World total within 0.001%. WPP's World total is not revised by the interim update, so the check first moves it by the updated countries' change.

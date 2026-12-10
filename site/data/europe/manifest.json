@@ -1,0 +1,118 @@
+{
+  "generated": "2026-12-10T19:35:34+00:00",
+  "scope": "europe",
+  "reference_geography": {
+    "scheme": "nuts",
+    "version": "2024",
+    "levels": [
+      "country",
+      "nuts2",
+      "nuts3"
+    ],
+    "nuts_version": "2024"
+  },
+  "population_concept": "Resident population on 1 January",
+  "date_convention": "1 January of each year",
+  "years": {
+    "first": 2014,
+    "last": 2025,
+    "estimate": [],
+    "projection": []
+  },
+  "breaks": [],
+  "sources": [
+    {
+      "name": "Eurostat demo_r_pjanaggr3",
+      "url": "https://ec.europa.eu/eurostat/databrowser/view/demo_r_pjanaggr3/default/table",
+      "licence": "Reuse authorised with acknowledgement of the source, Commission Decision 2011/833/EU (https://ec.europa.eu/eurostat/web/main/help/copyright-notice)"
+    },
+    {
+      "name": "GISCO NUTS 2024 boundaries, 1:20 million",
+      "url": "https://ec.europa.eu/eurostat/web/gisco/geodata/statistical-units/territorial-units-statistics",
+      "licence": "© EuroGeographics for the administrative boundaries; reuse with acknowledgement (https://ec.europa.eu/eurostat/web/gisco/geodata/administrative-units)"
+    }
+  ],
+  "not_shown": [
+    {
+      "code": "BA",
+      "name": "Bosnia and Herzegovina",
+      "reason": "Eurostat has no NUTS 3 figure from 2014"
+    },
+    {
+      "code": "UA",
+      "name": "Ukraine",
+      "reason": "Eurostat has no NUTS 3 figure from 2014"
+    },
+    {
+      "code": "XK",
+      "name": "Kosovo",
+      "reason": "Eurostat has no NUTS 3 figure from 2014"
+    }
+  ],
+  "validation": {
+    "passed": true,
+    "checks": [
+      {
+        "name": "hierarchy",
+        "summary": "0 unit-years where children do not add up"
+      },
+      {
+        "name": "every_region_has_data",
+        "summary": "0 of 1338 NUTS 3 regions have no figure in any year"
+      },
+      {
+        "name": "eurostat_nuts2",
+        "summary": "0 of 3521 region-years differ by more than 0.100%"
+      },
+      {
+        "name": "eurostat_countries",
+        "summary": "0 of 427 country-years differ by more than 0.100%"
+      }
+    ],
+    "eurostat_updated": "2026-11-19T23:00:00+0100"
+  },
+  "artefacts": {
+    "population.json": {
+      "bytes": 269775,
+      "sha256": "dd9ffb6d2429c6456eab0717a2c95bd9dcfe76e324fd0f7cb6806903ea4a0691"
+    },
+    "country.topo.json": {
+      "bytes": 17995,
+      "sha256": "044fc8da8edce45543029cc572afc2ab71a78877bd5ab2326cd33074ce7fae5c"
+    },
+    "nuts2.topo.json": {
+      "bytes": 88436,
+      "sha256": "b75d83fba06e507fc1791d540daec441eebd78b87bae276ac6daca2552675ed5"
+    },
+    "nuts3.topo.json": {
+      "bytes": 371735,
+      "sha256": "d0c6b865604ea96bee015762dbb01f18c6556db0bb83d77dbdb466b99ed42cf4"
+    }
+  },
+  "downloads": [
+    {
+      "url": "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/demo_r_pjanaggr3?format=JSON&lang=EN&sex=T&age=TOTAL&unit=NR",
+      "retrieved_at": "2026-12-10T19:35:28+00:00",
+      "size_bytes": 959789,
+      "sha256": "bf1944960e39ee4ed37ca850fc7cc8d3587ac4b95407d8279cfaf6e03663e832"
+    },
+    {
+      "url": "https://gisco-services.ec.europa.eu/distribution/v2/nuts/datasets.json",
+      "retrieved_at": "2026-12-10T19:35:29+00:00",
+      "size_bytes": 5007,
+      "sha256": "65d1328c6a64347ff1bc76b318caec5f073ce2320867c8ea0a9554a36feadeeb"
+    },
+    {
+      "url": "https://gisco-services.ec.europa.eu/distribution/v2/nuts/gpkg/NUTS_RG_20M_2024_3035.gpkg",
+      "retrieved_at": "2026-12-10T19:35:32+00:00",
+      "size_bytes": 1515520,
+      "sha256": "4c911681d428f4b3baab7f600298cedc1045475b902c8b9f300e2fccdbaa5cd1"
+    },
+    {
+      "url": "https://gisco-services.ec.europa.eu/distribution/v2/nuts/nuts-2024-files.json",
+      "retrieved_at": "2026-12-10T19:35:30+00:00",
+      "size_bytes": 102589,
+      "sha256": "70abca1153abeb610aabb34e41a599cb6ffb556b28fc766015ed25a1fa3351bf"
+    }
+  ]
+}

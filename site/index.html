@@ -3,13 +3,13 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Italy: population change · Italia: variazione della popolazione</title>
+    <title>Population change · Variazione della popolazione</title>
     <link rel="stylesheet" href="./src/style.css" />
   </head>
   <body>
     <header class="top">
       <div>
-        <h1 data-i18n="title">Italy: population change</h1>
+        <h1 id="title">Population change</h1>
         <p id="subtitle" class="subtitle"></p>
       </div>
       <div class="top-actions">
@@ -23,6 +23,15 @@
 
     <main class="layout">
       <form id="controls" class="controls" data-i18n-label="controls" aria-label="Map settings">
+        <fieldset>
+          <legend data-i18n="scope">Map</legend>
+          <div class="inline-options">
+            <label><input type="radio" name="scope" value="world" /> <span data-i18n="scope_world">World</span></label>
+            <label><input type="radio" name="scope" value="europe" /> <span data-i18n="scope_europe">Europe</span></label>
+            <label><input type="radio" name="scope" value="italy" /> <span data-i18n="scope_italy">Italy</span></label>
+          </div>
+        </fieldset>
+
         <fieldset class="years">
           <div class="year-control">
             <label for="base-range" data-i18n="base_year">Base year</label>
@@ -41,10 +50,9 @@
           <button type="button" id="play" class="play" data-i18n="play">Play</button>
         </fieldset>
 
-        <fieldset>
+        <fieldset id="levels">
           <legend data-i18n="level">Level</legend>
-          <label><input type="radio" name="level" value="region" /> <span data-i18n="level_region">Regions</span></label>
-          <label><input type="radio" name="level" value="province" /> <span data-i18n="level_province">Provinces</span></label>
+          <!-- One radio button per level of the chosen map, added by main.ts. -->
         </fieldset>
 
         <fieldset>
@@ -61,7 +69,7 @@
             <option value="absolute" data-i18n="metric_absolute">Absolute change</option>
             <option value="rate" data-i18n="metric_rate">Annualised growth rate</option>
           </select>
-          <label><input type="checkbox" id="relative" /> <span data-i18n="relative">Relative to Italy</span></label>
+          <label><input type="checkbox" id="relative" /> <span id="relative-label">Relative to Italy</span></label>
         </fieldset>
 
         <fieldset>

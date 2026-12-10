@@ -73,7 +73,9 @@ def to_reference(observations: pd.DataFrame, crosswalk: pd.DataFrame) -> pd.Data
     """
     for column in ("series", "concept"):
         check_one_per_date(observations, column)
+    all_reference_codes = set(crosswalk["ref_code"])
     parts = []
+    empty = []
     for list_date, group in observations.groupby("list_date"):
         rows = codes_in_force(crosswalk, str(list_date))
         mapped = group.merge(rows, on="source_code", how="left", indicator=True)
@@ -87,9 +89,11 @@ def to_reference(observations: pd.DataFrame, crosswalk: pd.DataFrame) -> pd.Data
             bad = weights[(weights - 1).abs() >= 1e-9]
             raise HarmoniseError(f"Weights do not sum to 1 on {list_date}: {dict(bad.head(5))}")
         parts.append(mapped)
+        empty.append(not_yet_created(group, all_reference_codes - set(rows["ref_code"])))
     mapped = pd.concat(parts, ignore_index=True)
     mapped["population"] = (mapped["population"] * mapped["weight"]).round().astype("int64")
     result = mapped.groupby(["ref_code", "ref_date"], as_index=False).agg(**COMBINE)
+    result = pd.concat([result, *empty], ignore_index=True).astype({"population": "int64"})
 
     before = observations.groupby("ref_date")["population"].sum()
     after = result.groupby("ref_date")["population"].sum()
@@ -97,6 +101,27 @@ def to_reference(observations: pd.DataFrame, crosswalk: pd.DataFrame) -> pd.Data
         changed = (after - before)[after != before]
         raise HarmoniseError(f"Harmonisation changed totals: {dict(changed)}")
     return result
+
+
+def not_yet_created(group: pd.DataFrame, codes: set[str]) -> pd.DataFrame:
+    """Zero rows, on each date of `group`, for reference units nothing maps onto.
+
+    A reference unit with no crosswalk row in force on a list date did not
+    exist yet: its people were counted in the units it was later carved
+    from (Misiliscemi, created from Trapani in 2021). Its population on
+    that date is zero, not unknown, so the zero is written out. Without it
+    `aggregate` would see a province with a child missing and leave the
+    province without a figure. A unit that does have a crosswalk row but
+    no observation stays missing: that is a real gap in the source.
+    """
+    columns = ["ref_code", "ref_date", "population", "concept", "flags", "series"]
+    if not codes:
+        return pd.DataFrame(columns=columns)
+    dates = group.groupby("ref_date", as_index=False).agg(
+        concept=("concept", "first"), series=("series", "first")
+    )
+    zeros = dates.merge(pd.DataFrame({"ref_code": sorted(codes)}), how="cross")
+    return zeros.assign(population=0, flags="")[columns].astype({"population": "int64"})
 
 
 def aggregate(
