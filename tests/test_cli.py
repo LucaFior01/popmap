@@ -41,18 +41,43 @@ def test_release_changes_count_only_bulk_files(tmp_path, monkeypatch, capsys):
     def record(url: str, sha: str) -> dict[str, object]:
         return {"url": url, "retrieved_at": "2026-12-01T00:00:00Z", "size_bytes": 1, "sha256": sha}
 
+    def write(root, scope, records):
+        (root / scope).mkdir(parents=True, exist_ok=True)
+        (root / scope / "manifest.json").write_text(json.dumps({"downloads": records}))
+
     posas = "https://demo.istat.it/data/posas/POSAS_2026_it_Comuni.zip"
     situas = "https://situas-servizi.istat.it/publish/reportspooljson?pfun=129"
-    previous = tmp_path / "previous.json"
-    current = tmp_path / "manifest.json"
-    monkeypatch.setattr(cli, "MANIFEST", current)
+    listing = "https://population.un.org/wpp/assets/downloads.json"
+    previous, current = tmp_path / "previous", tmp_path / "data"
+    monkeypatch.setattr(cli, "SITE_DATA_ROOT", current)
 
-    previous.write_text(json.dumps({"downloads": [record(posas, "aa"), record(situas, "s1")]}))
-    current.write_text(json.dumps({"downloads": [record(posas, "aa"), record(situas, "s2")]}))
-    assert (
-        cli.main(["release-changes", str(previous)]) == cli.NO_RELEASE
-    )  # SITUAS alone is no release
+    write(previous, "italy", [record(posas, "aa"), record(situas, "s1")])
+    write(current, "italy", [record(posas, "aa"), record(situas, "s2")])
+    write(previous, "world", [record(listing, "l1")])
+    write(current, "world", [record(listing, "l2")])
+    # A new SITUAS report or UN file list alone is no release.
+    assert cli.main(["release-changes", str(previous)]) == cli.NO_RELEASE
 
-    current.write_text(json.dumps({"downloads": [record(posas, "bb"), record(situas, "s2")]}))
+    write(current, "italy", [record(posas, "bb"), record(situas, "s2")])
     assert cli.main(["release-changes", str(previous)]) == 0
     assert "Revised: POSAS_2026_it_Comuni.zip" in capsys.readouterr().out
+
+
+def test_release_files_of_every_scope_are_recognised():
+    assert cli.is_release_file(cli.EUROPE_POPULATION_URL)
+    assert cli.is_release_file(
+        "https://population.un.org/wpp/assets/x/WPP2024_Demographic_Indicators_Medium.csv.gz"
+    )
+    assert cli.is_release_file(
+        "https://naciscdn.org/naturalearth/50m/cultural/ne_50m_admin_0_countries.zip"
+    )
+    assert cli.is_release_file("https://gisco-services.ec.europa.eu/x/NUTS_RG_20M_2024_3035.gpkg")
+    assert not cli.is_release_file("https://gisco-services.ec.europa.eu/x/datasets.json")
+
+
+def test_build_runs_only_the_scopes_asked_for(monkeypatch):
+    ran = []
+    monkeypatch.setitem(cli.BUILDS, "world", lambda: ran.append("world"))
+    monkeypatch.setitem(cli.BUILDS, "europe", lambda: ran.append("europe"))
+    assert cli.main(["build", "--scope", "world"]) == 0
+    assert ran == ["world"]
