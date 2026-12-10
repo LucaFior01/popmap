@@ -25,5 +25,6 @@ Status values: **Proposed** (written, waiting for the owner's agreement), **Acce
 | [0022](0022-europe-scope-eurostat-nuts.md) | Europe scope: Eurostat NUTS 2024, from 2014 | Proposed |
 | [0023](0023-equal-area-projections.md) | Projections: an equal-area projection per scope | Proposed |
 | [0024](0024-compact-population-file.md) | Population file, format 2: one array of values per unit | Proposed |
+| [0025](0025-colour-domain-outliers.md) | Colour domain: let a few outliers take the end colour | Proposed |
 
 All facts about external sources in these records were checked against the live sources on 3 December 2026. The raw responses were kept outside the repository; the queries are given in full so they can be re-run.

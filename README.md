@@ -1,26 +1,29 @@
 # popmap
 
-An interactive, bilingual (English and Italian) map of how the resident population of Italy's regions and provinces changed since 2002.
+An interactive, bilingual (English and Italian) map of how population changed, in three maps:
 
-Pick a base year and a comparison year, then drag the comparison year or press Play. Two views:
+- **World**: every country, 1950 to today, from the UN's World Population Prospects.
+- **Europe**: countries and NUTS 2 and NUTS 3 regions, 2014 to the latest year, from Eurostat.
+- **Italy**: regions and provinces, 2002 to today, from ISTAT.
 
-- **Choropleth**: each region or province coloured by its change since the base year: as an index (base = 100), a % change, an absolute change or an annualised growth rate, optionally relative to Italy as a whole.
+Pick a map, a base year and a comparison year, then drag the comparison year or press Play. Two views:
+
+- **Choropleth**: each region or province coloured by its change since the base year: as an index (base = 100), a % change, an absolute change or an annualised growth rate, optionally relative to the whole map (Italy, the regions of Europe shown, or the world).
 - **Cartogram**: each unit drawn at its true shape in the base year, then inflated or deflated so its area is proportional to its population change. Thin outlines show the true shapes.
 
-Every year is shown on the boundaries of 1 January 2026, so the comparisons are like for like. Municipalities that merged are added together for earlier years, and a municipality that changed province is counted in its current province throughout. Any view can be shared by copying the URL. The about panel lists sources and retrieval dates, and downloads the table on screen as CSV.
+Every year is shown on today's boundaries, so the comparisons are like for like. For Italy, the boundaries of 1 January 2026: municipalities that merged are added together for earlier years, and a municipality that changed province is counted in its current province throughout. For Europe, the NUTS 2024 regions, onto which Eurostat expresses its whole series. For the world, today's countries, onto which the UN expresses its whole series (Germany before 1990 is both German states). Any view can be shared by copying the URL. The about panel lists sources and retrieval dates, and downloads the table on screen as CSV.
 
 The specification is in [SPEC.md](SPEC.md), the design decisions in [docs/decisions/](docs/decisions/), and a suggested reading order of the code in [docs/STUDY_GUIDE.md](docs/STUDY_GUIDE.md).
 
 ## How it works
 
 ```
-ISTAT bulk files ─┐
-ISTAT boundaries ─┼─> pipeline (Python) ─> site/data/*.json ─> static site (TypeScript, D3)
-ISTAT SITUAS ─────┘        │
-Eurostat (check) ──────────┘
+ISTAT files, Eurostat (check) ──> Italy adapter  ─┐
+Eurostat, GISCO ─────────────────> Europe adapter ─┼─> harmonise, validate, export ─> site/data/<map>/ ─> static site
+UN WPP, Natural Earth ───────────> World adapter  ─┘      (Python)                                  (TypeScript, D3)
 ```
 
-The **pipeline** (`src/popmap/`) downloads ISTAT's municipal population files and boundaries, maps every year's municipalities onto the 2026 ones, sums them to provinces, regions and Italy, checks the result (among other things against Eurostat), and writes three small files to `site/data/`. The **site** (`site/`) reads only those files: it never calls ISTAT or Eurostat, whose services are rate-limited.
+The **pipeline** (`src/popmap/`) has one adapter per map (ADR 0020). The Italy adapter downloads ISTAT's municipal population files and boundaries and maps every year's municipalities onto the 2026 ones; the Europe and World adapters read Eurostat's and the UN's series, which are already on today's boundaries. A shared core sums the units up their hierarchy, the checks run (against Eurostat for Italy and Europe, against the UN's world total for the world), and each map gets a small set of files in `site/data/<map>/`. The **site** (`site/`) reads only those files, and only for the map on screen: it never calls ISTAT, Eurostat or the UN.
 
 ## Running it
 
@@ -30,12 +33,13 @@ Requirements: [uv](https://docs.astral.sh/uv/) (it installs Python 3.12 itself) 
 uv sync                       # Python and its dependencies
 (cd site && npm ci)           # the site's dependencies, and mapshaper for the pipeline
 
-uv run popmap build           # the whole pipeline, about 8 minutes (requests to ISTAT are throttled)
+uv run popmap build           # every map, about 10 minutes (requests to ISTAT are throttled)
+uv run popmap build --scope world   # one map: world and europe take under a minute each
 (cd site && npm run dev)      # the site at http://localhost:5173, with live reload
 (cd site && npm run build)    # the static site in site/dist/
 ```
 
-`uv run popmap --help` lists the individual steps (`fetch-population`, `fetch-boundaries`, `build-crosswalk`, `harmonise`, `validate`, `export`). Downloads are cached in `data/raw/` and intermediate tables go in `data/interim/`; neither is committed. If ISTAT refuses a request (HTTP 429), the run stops with a message and leaves the previous data in place: wait a day before retrying, as ISTAT blocks addresses that insist.
+`uv run popmap --help` lists the individual steps of the Italy map (`fetch-population`, `fetch-boundaries`, `build-crosswalk`, `harmonise`, `validate`, `export`). Downloads are cached in `data/raw/` and intermediate tables go in `data/interim/`; neither is committed. If ISTAT refuses a request (HTTP 429), the run stops with a message and leaves the previous data in place: wait a day before retrying, as ISTAT blocks addresses that insist.
 
 Checks:
 
@@ -51,7 +55,7 @@ Three GitHub Actions workflows in `.github/workflows/`:
 
 - `ci.yml`: lint, type checks and tests on every push.
 - `pages.yml`: builds the site from the committed `site/data/` and publishes it on GitHub Pages on every push to `main`. One-time setup: Settings → Pages → Source: GitHub Actions.
-- `pipeline.yml`: monthly, runs the pipeline. If ISTAT published a new yearly file or revised a population or boundary file, it opens a pull request with the new data. One-time setup: Settings → Actions → General → allow GitHub Actions to create pull requests.
+- `pipeline.yml`: monthly, runs the pipeline for every map. If ISTAT, Eurostat, the UN, GISCO or Natural Earth published a new or revised population or boundary file, it opens a pull request with the new data. One-time setup: Settings → Actions → General → allow GitHub Actions to create pull requests.
 
 ## Data sources and licences
 
@@ -61,9 +65,12 @@ Three GitHub Actions workflows in `.github/workflows/`:
 | ISTAT, [intercensal reconstruction](https://demo.istat.it/app/?i=RIC) (2002–2019) | population by municipality | CC BY 4.0 |
 | ISTAT, [administrative boundaries for statistical purposes](https://www.istat.it/notizia/confini-delle-unita-amministrative-a-fini-statistici-al-1-gennaio-2018-2/), 1 January 2026, generalised | shapes, centroids | CC BY 4.0 |
 | ISTAT, [SITUAS](https://situas.istat.it/) and the Sardinian code file | municipal changes since 1991, NUTS codes | CC BY 4.0 |
-| Eurostat, [`demo_r_pjanaggr3`](https://ec.europa.eu/eurostat/databrowser/view/demo_r_pjanaggr3/default/table) | validation only | reuse with acknowledgement, Decision 2011/833/EU |
+| Eurostat, [`demo_r_pjanaggr3`](https://ec.europa.eu/eurostat/databrowser/view/demo_r_pjanaggr3/default/table) | Europe: population by NUTS 3 region; Italy: validation | reuse with acknowledgement, Decision 2011/833/EU |
+| Eurostat GISCO, [NUTS 2024 boundaries](https://ec.europa.eu/eurostat/web/gisco/geodata/statistical-units/territorial-units-statistics), 1:20 million | Europe: shapes, centroids | © EuroGeographics for the administrative boundaries, reuse with acknowledgement |
+| UN DESA, [World Population Prospects 2024](https://population.un.org/wpp/) and its January 2026 update | World: population by country | CC BY 3.0 IGO |
+| [Natural Earth](https://www.naturalearthdata.com/), admin-0 countries, 1:50 million | World: shapes, centroids | public domain |
 
-ISTAT's [legal notice](https://www.istat.it/note-legali/) states that, unless otherwise indicated, its content is released under [Creative Commons Attribution 4.0](https://creativecommons.org/licenses/by/4.0/); none of the pages above indicates otherwise. Eurostat's [copyright notice](https://ec.europa.eu/eurostat/web/main/help/copyright-notice) authorises reuse of its statistical data provided the source is acknowledged. Both were checked on 4 December 2026.
+ISTAT's [legal notice](https://www.istat.it/note-legali/) states that, unless otherwise indicated, its content is released under [Creative Commons Attribution 4.0](https://creativecommons.org/licenses/by/4.0/); none of the pages above indicates otherwise. Eurostat's [copyright notice](https://ec.europa.eu/eurostat/web/main/help/copyright-notice) authorises reuse of its statistical data provided the source is acknowledged. Both were checked on 4 December 2026. The UN's World Population Prospects are released under [CC BY 3.0 IGO](https://creativecommons.org/licenses/by/3.0/igo/), and Natural Earth's data are in the public domain ([terms of use](https://www.naturalearthdata.com/about/terms-of-use/)), checked on 10 December 2026.
 
 The published data are ISTAT's, changed as follows: re-expressed on the 1 January 2026 municipalities, summed to provinces and regions, and boundaries simplified. Source: ISTAT.
 
@@ -75,4 +82,8 @@ The published data are ISTAT's, changed as follows: re-expressed on the 1 Januar
 - **Eurostat check, one adjustment.** Eurostat counts Montecopiolo and Sassofeltrio in Pesaro e Urbino until 2021, the map in Rimini throughout; the check adjusts for this (ADR 0010).
 - **The cartogram is non-contiguous.** Shapes are scaled about their own centre and may overlap or leave gaps (ADR 0012).
 - **Sardinia** is not checked province by province against Eurostat, as its 2026 provinces do not match Eurostat's regions; it is checked as a whole.
-- Municipalities, census years before 2002 and other countries are not part of this version (SPEC section 10).
+- **Europe starts in 2014.** Before that, Germany, France, the Netherlands, Poland and others have no NUTS 3 figures. A few later gaps (Serbia before 2017, Norway's regions in 2021, Albania in 2024) are drawn grey. Bosnia and Herzegovina, Ukraine and Kosovo have no figures and are not drawn (ADR 0022).
+- **The world's latest years are projections.** The UN's estimates end in 2023; 1 January 2024 onward is its medium projection, and is marked as such.
+- **Some UN areas are drawn inside another country.** Natural Earth draws Réunion, Guadeloupe, Martinique, French Guiana and Mayotte as part of France, and Bonaire, Sint Eustatius and Saba as part of the Netherlands, so their people are counted there. Gibraltar and Tokelau have no shape and are not drawn. `src/popmap/world/map_units.csv` lists every such case.
+- **No subnational figures outside Europe.** No official source gives yearly population by region for the whole world (ADR 0020).
+- Municipalities and census years before 2002 are not part of this version (SPEC section 10).
