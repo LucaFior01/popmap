@@ -1,6 +1,6 @@
 # 0027. Colour domain: only the comparison years on the slider's side of the base year
 
-Status: Proposed (10 December 2026). Amends ADR 0013.
+Status: Accepted (10 December 2026), as proposed. Amends ADR 0013.
 
 ## Context
 
