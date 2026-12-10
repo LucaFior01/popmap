@@ -13,6 +13,7 @@ from popmap.validate import (
     REPORT,
     Transfer,
     ValidationError,
+    check_census_join,
     check_eurostat_provinces,
     check_eurostat_sardinia,
     check_hierarchy,
@@ -73,6 +74,23 @@ def test_overlap_must_be_exact():
     )
     assert not check_overlap(overlap).passed
     assert check_overlap(overlap.assign(posas=600)).passed
+
+
+def test_census_join_allows_small_gaps_only():
+    def joined(january_2002: int) -> pd.DataFrame:
+        return pd.DataFrame(
+            {
+                "level": "province",
+                "code": "201",
+                "year": [2001, 2002],
+                "population": [1000, january_2002],
+            }
+        )
+
+    assert check_census_join(joined(1009)).passed
+    result = check_census_join(joined(1011))
+    assert not result.passed
+    assert result.details == [{"code": "201", "census_2001": 1000, "january_2002": 1011}]
 
 
 def test_every_province_outside_sardinia_needs_its_own_nuts3():
