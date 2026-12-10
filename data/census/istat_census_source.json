@@ -1,0 +1,17 @@
+{
+  "dataflow": "DF_DCSS_POPRES_SERIES_TV_1",
+  "census_dates": {
+    "1951": "1951-11-04",
+    "1961": "1961-10-15",
+    "1971": "1971-10-24",
+    "1981": "1981-10-25",
+    "1991": "1991-10-20",
+    "2001": "2001-10-21"
+  },
+  "download": {
+    "url": "https://esploradati.istat.it/SDMXWS/rest/data/DF_DCSS_POPRES_SERIES_TV_1/A..RESPOP_AV.T.TOTAL.ALL.TOTAL.ALL.ALL",
+    "retrieved_at": "2026-12-10T19:27:21+00:00",
+    "size_bytes": 11939158,
+    "sha256": "cd03816bd5a27ccbe995d71f78d038009279265c855fec4beb0f600d2b31a1a1"
+  }
+}
