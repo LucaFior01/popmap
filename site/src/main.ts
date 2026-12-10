@@ -3,6 +3,7 @@
 // notes, tooltip and URL always describe the same state.
 
 import { aboutContent, referenceLabel } from "./about";
+import { loadCartogram, type CartogramFile } from "./contiguous";
 import { downloadCsv, tableCsv } from "./csv";
 import { loadScope, type SiteData } from "./data";
 import { METRIC_LABEL } from "./format";
@@ -86,6 +87,31 @@ function start(first: SiteData): void {
   let switching = false;
   // Every scope loaded so far, so zooming can check a neighbour without waiting.
   const loaded = new Map<Scope, SiteData>([[data.scope, data]]);
+  // Population cartograms loaded so far (ADR 0028), by "scope:level".
+  const cartograms = new Map<string, CartogramFile>();
+  let cartogramError = false;
+
+  /**
+   * The population cartogram of the current scope and level, or null while
+   * it downloads; the download starts on the first call and redraws the map
+   * when it arrives.
+   */
+  function currentCartogram(): CartogramFile | null {
+    const key = `${state.scope}:${state.level}`;
+    const found = cartograms.get(key);
+    if (found !== undefined) return found;
+    loadCartogram(state.scope, state.level)
+      .then((file) => {
+        const first = !cartograms.has(key);
+        cartograms.set(key, file);
+        if (first && `${state.scope}:${state.level}` === key && state.map === "population") render(0);
+      })
+      .catch((error: unknown) => {
+        cartogramError = true;
+        console.error(error);
+      });
+    return null;
+  }
 
   const canvas = new MapCanvas(mapContainer, {
     onEnter: (unitId, event) => {
@@ -172,6 +198,11 @@ function start(first: SiteData): void {
     }
     if (state.metric === "rate" && base === comparison) lines.push(t(lang, "rate_same_year"));
     if (current.units.some((u) => !u.hasData)) lines.push(t(lang, "no_data_note"));
+    if (state.map === "population") {
+      const file = cartograms.get(`${state.scope}:${state.level}`);
+      if (file === undefined) lines.push(t(lang, cartogramError ? "load_error" : "population_loading"));
+      else if (file.left_out.length > 0) lines.push(t(lang, "population_left_out", { count: file.left_out.length }));
+    }
     if (yearsMoved) {
       const list = years();
       lines.push(t(lang, "years_moved", { first: list[0] ?? "", last: list[list.length - 1] ?? "" }));
@@ -206,6 +237,7 @@ function start(first: SiteData): void {
     const features = data.units[state.level] ?? [];
     const levelLabel = t(lang, `level_${state.level}` as StringKey);
     canvas.setLevel(scope, state.level, features, levelLabel);
+    if (state.map === "population") canvas.setCartogram(currentCartogram());
     // The scale is fixed while the comparison year moves on one side of the base (ADR 0027).
     const side = state.comparison >= state.base ? "after" : "before";
     const key = [scope, state.base, side, state.level, state.metric, state.relative].join("|");
@@ -216,7 +248,8 @@ function start(first: SiteData): void {
     const current = mapView(data.table, features, state, deviation);
     view = current;
     const names = new Map(current.units.map((u) => [u.unitId, nameOf(u)]));
-    canvas.update(current, state.map, duration, (id) => names.get(id) ?? id);
+    const { base, comparison } = state;
+    canvas.update(current, state.map, { base, comparison }, duration, (id) => names.get(id) ?? id);
     const [low, , high] = current.scale.domain;
     const beyond = {
       low: current.units.some((u) => u.value < low),
@@ -244,7 +277,14 @@ function start(first: SiteData): void {
         return p;
       }),
     );
-    byId("cartogram-note").hidden = state.map !== "cartogram";
+    const cartogramNote = byId("cartogram-note");
+    cartogramNote.hidden = state.map === "choropleth";
+    if (state.map === "population") {
+      cartogramNote.textContent = t(lang, "population_note", {
+        base: label(state.base),
+        comparison: label(state.comparison),
+      });
+    }
     byId("about-body").replaceChildren(...aboutContent(data, lang));
     showTooltip();
   }
@@ -304,7 +344,10 @@ function start(first: SiteData): void {
       let view: View | undefined;
       if (zoomed !== undefined && from !== null) {
         view = matchView(from, zoomed, projection, middle(canvas.frame)) ?? FULL_VIEW;
-      } else if (from !== null) {
+      } else if (from !== null && state.map !== "population") {
+        // The population cartogram moves places away from their longitude and
+        // latitude, so a zoom towards the next map would aim at the wrong
+        // place; the fade alone covers the change (ADR 0028).
         const towards = matchView(projection, FULL_VIEW, from, middle(frameFor(scope)));
         if (towards !== null) await canvas.setView(towards, ZOOM_TO_MS);
       }
@@ -325,7 +368,8 @@ function start(first: SiteData): void {
   /** After the user zooms: hand over to a wider or more detailed map if it is time. */
   function considerHandover(zoomed: View): void {
     const from = canvas.drawnWith;
-    if (switching || from === null) return;
+    // No hand-over in the population cartogram: see changeScope (ADR 0028).
+    if (switching || from === null || state.map === "population") return;
     const views = new Map<Scope, View | null>();
     const viewIn = (scope: Scope): View | null => {
       if (!views.has(scope)) {

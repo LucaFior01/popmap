@@ -91,6 +91,15 @@ button:hover { background: var(--panel); }
   stroke-linejoin: round;
 }
 .map.cartogram .shapes path { fill-opacity: 0.85; stroke: #444c56; }
+/* Population cartogram (ADR 0028): the base year's outlines sit on top, dashed. */
+.map.population .ghosts path {
+  stroke: #24292f;
+  stroke-width: 0.7;
+  stroke-dasharray: 2 2;
+  stroke-opacity: 0.7;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
 .loading { color: var(--muted); }
 
 .legend { max-width: 420px; margin-top: 0.5rem; }
