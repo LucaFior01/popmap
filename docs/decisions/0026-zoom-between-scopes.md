@@ -1,6 +1,6 @@
 # 0026. One zoomable map that hands over between World, Europe and Italy
 
-Status: Proposed (10 December 2026). Builds on ADR 0020; the three scopes stay separate datasets.
+Status: Accepted (10 December 2026), as proposed. Builds on ADR 0020; the three scopes stay separate datasets.
 
 ## Context
 
