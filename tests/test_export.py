@@ -21,9 +21,8 @@ from popmap.export import (
     unit_features,
 )
 from popmap.harmonise import harmonise
-from popmap.istat.adapter import IstatAdapter
 from popmap.validate import REPORT, validate
-from tests.istat.test_adapter import interim  # noqa: F401  (a pytest fixture)
+from tests.istat.test_adapter import interim, make_adapter  # noqa: F401  (interim is a fixture)
 from tests.test_validate import eurostat_client
 
 
@@ -128,12 +127,12 @@ def test_topojson_must_hold_exactly_the_table_units(tmp_path):
 def test_export_refuses_data_that_failed_validation(interim, tmp_path):  # noqa: F811
     (interim / REPORT).write_text(json.dumps({"passed": False}))
     with pytest.raises(ExportError, match="validation failed"):
-        export(IstatAdapter(interim), interim, tmp_path / "site", mapshaper=lambda: "unused")
+        export(make_adapter(interim), interim, tmp_path / "site", mapshaper=lambda: "unused")
 
 
 @pytest.mark.skipif(not mapshaper_available(), reason="needs `npm ci` in site/ and Node.js")
 def test_export_end_to_end(interim, tmp_path):  # noqa: F811
-    adapter = IstatAdapter(interim)
+    adapter = make_adapter(interim)
     harmonise(adapter, interim)
     validate(eurostat_client(3000), tmp_path / "raw", interim)
     out = tmp_path / "site"
@@ -142,8 +141,12 @@ def test_export_end_to_end(interim, tmp_path):  # noqa: F811
     population = json.loads((out / "population.json").read_text(encoding="utf-8"))
     assert population["levels"] == ["region", "province"]
     assert {unit["level"] for unit in population["units"]} == {"region", "province"}
-    assert population["breaks"][0]["before"] == 2018
-    assert [o["year"] for o in population["observations"]] == [2018, 2019, 2021]
+    assert [b["before"] for b in population["breaks"]] == [2001, 2018]
+    census_years = [1951, 1961, 1971, 1981, 1991, 2001]
+    years = [o["year"] for o in population["observations"]]
+    assert years == [*census_years, 2018, 2019, 2021]
+    assert population["observations"][0]["ref_date"] == "1951-11-04"
+    assert population["observations"][0]["series"] == "census"
     assert population["observations"][-1]["flags"] == ["estimate"]
     for level in ("region", "province"):
         topology = json.loads((out / f"{level}.topo.json").read_text(encoding="utf-8"))

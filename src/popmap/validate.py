@@ -100,7 +100,7 @@ def check_hierarchy(table: pd.DataFrame, units: pd.DataFrame) -> CheckResult:
         actual = table[table["level"] == parent].set_index(["code", "year"])["population"]
         joined = pd.concat({"children": sums, "unit": actual}, axis=1)
         wrong = joined[joined["children"] != joined["unit"]].rename_axis(["code", "year"])
-        problems += _records(wrong.reset_index().assign(level=parent))
+        problems += json_records(wrong.reset_index().assign(level=parent))
     years = table["year"].nunique()
     return CheckResult(
         "hierarchy",
@@ -118,7 +118,7 @@ def check_overlap(overlap: pd.DataFrame) -> CheckResult:
         "reconstruction_overlap",
         wrong.empty,
         f"{len(wrong)} of {len(overlap)} municipalities differ in {years}",
-        _records(wrong.head(50)),
+        json_records(wrong.head(50)),
     )
 
 
@@ -138,7 +138,7 @@ def check_nuts_nesting(units: pd.DataFrame) -> CheckResult:
         "nuts_nesting",
         bad.empty,
         f"{len(bad)} of {len(provinces)} provinces outside Sardinia are not one NUTS 3 region",
-        _records(bad[["code", "name", "nuts3"]]),
+        json_records(bad[["code", "name", "nuts3"]]),
     )
 
 
@@ -156,7 +156,7 @@ def compare_with_eurostat(
     return joined
 
 
-def _records(frame: pd.DataFrame) -> list[dict[str, Any]]:
+def json_records(frame: pd.DataFrame) -> list[dict[str, Any]]:
     """JSON-friendly rows: missing values as None, relative differences as percentages."""
     frame = frame.astype(object).where(frame.notna(), None)
     rows = [{str(key): value for key, value in row.items()} for row in frame.to_dict("records")]
@@ -233,7 +233,7 @@ def check_eurostat_provinces(
         f"{len(failing)} of {len(joined)} province-years outside Sardinia differ from Eurostat "
         f"by more than {EUROSTAT_TOLERANCE:.1%} ({years.start}-{years.stop - 1}), after "
         f"{len(adjustments)} transfer adjustments (ADR 0010)",
-        _records(failing.sort_values(["code", "year"]))
+        json_records(failing.sort_values(["code", "year"]))
         + [{"adjustment": a} for a in adjustments if a["year"] in years],
     )
 
@@ -252,14 +252,14 @@ def check_eurostat_sardinia(
     summed = summed.assign(region=SARDINIA)
     joined = compare_with_eurostat(istat, summed, ["region"])
     failing = joined[joined["fails"]].drop(columns="fails")
-    excluded = _records(provinces[["code", "name"]])
+    excluded = json_records(provinces[["code", "name"]])
     return CheckResult(
         "eurostat_sardinia",
         failing.empty,
         f"Sardinia against {sorted(nuts3)}: {len(failing)} of {len(joined)} years differ by more "
         f"than {EUROSTAT_TOLERANCE:.1%}; its {len(excluded)} provinces are excluded from the "
         "province check",
-        _records(failing) + [{"excluded_province": p} for p in excluded],
+        json_records(failing) + [{"excluded_province": p} for p in excluded],
     )
 
 
