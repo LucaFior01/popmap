@@ -81,8 +81,6 @@ button:hover { background: var(--panel); }
 .view-label { font-size: 1.1rem; margin: 0 0 0.3rem; }
 .notes p { margin: 0.2rem 0; color: #8a4600; font-size: 0.92rem; }
 .map-container { width: 100%; max-width: 640px; }
-/* The world is wide and short: give it more width. */
-.map-container.wide { max-width: 960px; }
 .map { width: 100%; height: auto; display: block; }
 .map .ghosts path { fill: none; stroke: none; }
 .map.cartogram .ghosts path { stroke: #57606a; stroke-width: 0.6; }
@@ -128,3 +126,11 @@ button:hover { background: var(--panel); }
 
 /* The map (scope) choice: three short options on one line. */
 .inline-options { display: flex; flex-wrap: wrap; gap: 0.25rem 0.9rem; }
+
+/* Zoom (ADR 0026): outlines keep their width at any zoom. */
+.map path { vector-effect: non-scaling-stroke; }
+.map { touch-action: pan-y; cursor: grab; }
+.map:active { cursor: grabbing; }
+.zoom-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin: 0.4rem 0; }
+.zoom-controls button { min-width: 2.2rem; padding: 0.25rem 0.6rem; }
+.zoom-hint { color: #57606a; font-size: 0.85rem; }

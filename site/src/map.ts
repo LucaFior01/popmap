@@ -4,28 +4,47 @@
 // that, moving a slider changes only two attributes per unit: its fill
 // colour and, in the cartogram, its SVG transform (a scale about its
 // centroid). The browser redraws those cheaply, which keeps dragging smooth.
+//
+// Zooming and panning (ADR 0026) move one group that holds every shape, so
+// they cost one attribute too. Deciding when to hand over to another map
+// is left to main.ts and zoom.ts; this module only reports the zoom.
 
 import { geoPath, type GeoProjection } from "d3-geo";
 import { select, type Selection } from "d3-selection";
 import "d3-transition"; // adds .transition() to selections
+import { zoom, zoomIdentity, type D3ZoomEvent, type ZoomBehavior } from "d3-zoom";
 import { drawingOrder, scaleTransform, type Point } from "./cartogram";
 import { NO_DATA } from "./colour";
 import type { UnitFeature } from "./data";
 import { SCOPE_CONFIG, type Scope } from "./scope";
 import type { MapType } from "./state";
 import type { MapView } from "./view";
+import { FULL_VIEW, type Frame, type View } from "./zoom";
 
 const WIDTH = 600;
 const HEIGHTS: Record<Scope, number> = { italy: 720, europe: 600, world: 340 };
 const PADDING = 12;
 
+// How far the user may zoom: out to a fifth (past the point where the page
+// hands over to the wider map), in to forty times.
+const SCALE_EXTENT: [number, number] = [0.2, 40];
+const ZOOM_STEP = 2;
+
 export interface MapCallbacks {
   onEnter: (unitId: string, event: PointerEvent | FocusEvent) => void;
   onLeave: () => void;
+  /** The user zoomed or panned (not called when the page sets the zoom itself). */
+  onZoom: (view: View) => void;
 }
 
-/** The scope's projection (ADR 0023), fitted to the drawing area. */
-function projectionFor(scope: Scope, features: UnitFeature[], height: number): GeoProjection {
+/** The drawing area of a scope's map: Italy is tall, the world is wide. */
+export function frameFor(scope: Scope): Frame {
+  return { width: WIDTH, height: HEIGHTS[scope] };
+}
+
+/** The scope's projection (ADR 0023), fitted to its drawing area. */
+export function projectionFor(scope: Scope, features: UnitFeature[]): GeoProjection {
+  const height = HEIGHTS[scope];
   const config = SCOPE_CONFIG[scope];
   return config
     .projection()
@@ -40,6 +59,10 @@ function projectionFor(scope: Scope, features: UnitFeature[], height: number): G
 
 export class MapCanvas {
   private readonly svg: Selection<SVGSVGElement, unknown, null, undefined>;
+  private readonly viewport: Selection<SVGGElement, unknown, null, undefined>;
+  private readonly zoomer: ZoomBehavior<SVGSVGElement, unknown>;
+  private projection: GeoProjection | null = null;
+  private current: View = FULL_VIEW;
   private readonly ghosts: Selection<SVGGElement, unknown, null, undefined>;
   private readonly shapes: Selection<SVGGElement, unknown, null, undefined>;
   private centres = new Map<string, Point>();
@@ -55,8 +78,62 @@ export class MapCanvas {
       .attr("viewBox", `0 0 ${WIDTH} ${this.height}`)
       .attr("class", "map")
       .attr("role", "img");
-    this.ghosts = this.svg.append("g").attr("class", "ghosts");
-    this.shapes = this.svg.append("g").attr("class", "shapes");
+    this.viewport = this.svg.append("g").attr("class", "viewport");
+    this.ghosts = this.viewport.append("g").attr("class", "ghosts");
+    this.shapes = this.viewport.append("g").attr("class", "shapes");
+    this.zoomer = zoom<SVGSVGElement, unknown>()
+      .scaleExtent(SCALE_EXTENT)
+      // On a touch screen one finger scrolls the page; two fingers zoom and pan.
+      .filter((event: Event) => {
+        if (event.type === "touchstart") return (event as TouchEvent).touches.length > 1;
+        // As d3-zoom does by default: a trackpad pinch arrives as a wheel with Ctrl held.
+        return (!(event as MouseEvent).ctrlKey || event.type === "wheel") && !(event as MouseEvent).button;
+      })
+      .on("zoom", (event: D3ZoomEvent<SVGSVGElement, unknown>) => {
+        const { k, x, y } = event.transform;
+        this.current = { k, x, y };
+        this.viewport.attr("transform", event.transform.toString());
+        if (event.sourceEvent !== null) this.callbacks.onZoom(this.current);
+      });
+    this.svg.call(this.zoomer);
+  }
+
+  /** The projection the outlines are drawn with, once a level is set. */
+  get drawnWith(): GeoProjection | null {
+    return this.projection;
+  }
+
+  get view(): View {
+    return this.current;
+  }
+
+  get frame(): Frame {
+    return { width: WIDTH, height: this.height };
+  }
+
+  /** Move to a view, animated over `duration` ms; resolves when it is there. */
+  setView(view: View, duration = 0): Promise<void> {
+    const transform = zoomIdentity.translate(view.x, view.y).scale(view.k);
+    if (duration === 0) {
+      this.svg.interrupt("zoom").call(this.zoomer.transform, transform);
+      return Promise.resolve();
+    }
+    const move = this.svg.transition("zoom").duration(duration);
+    move.call(this.zoomer.transform, transform);
+    return move.end().catch(() => undefined);
+  }
+
+  /** Zoom in (factor above 1) or out about the centre, as the buttons do. */
+  zoomBy(factor: number): void {
+    const step = this.svg.transition("zoom").duration(250);
+    step.call(this.zoomer.scaleBy, factor);
+    // Buttons count as the user zooming, so they can hand over too.
+    step.on("end", () => this.callbacks.onZoom(this.current));
+  }
+
+  /** Fade the shapes in, to cover the change of map at a hand-over. */
+  fadeIn(duration: number): void {
+    this.viewport.interrupt("fade").style("opacity", 0).transition("fade").duration(duration).style("opacity", 1);
   }
 
   /**
@@ -67,10 +144,20 @@ export class MapCanvas {
   setLevel(scope: Scope, level: string, features: UnitFeature[], label: string): void {
     const key = `${scope}:${level}`;
     if (key === this.level) return;
+    const sameScope = this.level.startsWith(`${scope}:`);
     this.level = key;
     this.height = HEIGHTS[scope];
     this.svg.attr("viewBox", `0 0 ${WIDTH} ${this.height}`);
-    const projection = projectionFor(scope, features, this.height);
+    // d3-zoom measures the drawing area in the SVG's own units.
+    this.zoomer.extent([
+      [0, 0],
+      [WIDTH, this.height],
+    ]);
+    const projection = projectionFor(scope, features);
+    this.projection = projection;
+    // A new scope opens at full size unless the caller sets a view after;
+    // a new level of the same scope keeps the zoom.
+    if (!sameScope) void this.setView(FULL_VIEW);
     const path = geoPath(projection);
     this.centres = new Map(
       features.map((f) => {
