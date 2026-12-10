@@ -31,6 +31,7 @@ from popmap.harmonise import HarmoniseError, harmonise
 from popmap.http import SourceUnavailableError, ThrottledClient
 from popmap.istat.adapter import IstatAdapter
 from popmap.istat.boundaries import GENERALISED_FILE, BoundaryError
+from popmap.istat.census import CENSUS_DIR, CensusFormatError, fetch_census
 from popmap.istat.demo_site import DiscoveryError
 from popmap.istat.posas import PosasFormatError
 from popmap.istat.reconstruction import ReconstructionFormatError
@@ -70,6 +71,7 @@ SOURCE_PROBLEMS = (
     SituasFormatError,
     CrosswalkError,
     SardiniaCodesError,
+    CensusFormatError,
     WppFormatError,
     NaturalEarthFormatError,
     WorldAdapterError,
@@ -217,6 +219,16 @@ def run_export() -> int:
     return 0
 
 
+def run_fetch_census() -> int:
+    """Download the census series 1951-2001 once and keep it in the repository (ADR 0014)."""
+    table = fetch_census(ThrottledClient())
+    totals = table.groupby("year")["population"].sum()
+    for year, total in totals.items():
+        print(f"  census {year}: Italy {total:,}")
+    print(f"Written to {CENSUS_DIR}/. Commit it: `popmap build` reads it from there.")
+    return 0
+
+
 def print_artefacts(manifest: dict[str, Any], folder: Path) -> None:
     """One line per exported file, with its size."""
     for name, record in manifest["artefacts"].items():
@@ -320,11 +332,18 @@ def main(argv: list[str] | None = None) -> int:
         help="list new or revised source files since an earlier site/data/ (exit 3 if none)",
     )
     changes.add_argument("previous", type=Path, help="a copy of site/data/ from the last release")
+    # Not part of `build`: the census table is downloaded once and committed (ADR 0014).
+    commands.add_parser(
+        "fetch-census",
+        help=f"download the 1951-2001 census series into {CENSUS_DIR}/ (one slow SDMX request)",
+    )
     args = parser.parse_args(argv)
     if args.command == "release-changes":
         return run_release_changes(args.previous)
 
     try:
+        if args.command == "fetch-census":
+            return run_fetch_census()
         if args.command == "build":
             return run_build(args.scope or SCOPES)
         return COMMANDS[args.command][0]()

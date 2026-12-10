@@ -9,11 +9,11 @@ import pytest
 from popmap.eurostat import DATA_URL
 from popmap.harmonise import harmonise
 from popmap.http import ThrottledClient
-from popmap.istat.adapter import IstatAdapter
 from popmap.validate import (
     REPORT,
     Transfer,
     ValidationError,
+    check_census_join,
     check_eurostat_provinces,
     check_eurostat_sardinia,
     check_hierarchy,
@@ -21,7 +21,7 @@ from popmap.validate import (
     check_overlap,
     validate,
 )
-from tests.istat.test_adapter import interim  # noqa: F401  (a pytest fixture)
+from tests.istat.test_adapter import interim, make_adapter  # noqa: F401  (interim is a fixture)
 
 UNITS = pd.DataFrame(
     {
@@ -74,6 +74,23 @@ def test_overlap_must_be_exact():
     )
     assert not check_overlap(overlap).passed
     assert check_overlap(overlap.assign(posas=600)).passed
+
+
+def test_census_join_allows_small_gaps_only():
+    def joined(january_2002: int) -> pd.DataFrame:
+        return pd.DataFrame(
+            {
+                "level": "province",
+                "code": "201",
+                "year": [2001, 2002],
+                "population": [1000, january_2002],
+            }
+        )
+
+    assert check_census_join(joined(1009)).passed
+    result = check_census_join(joined(1011))
+    assert not result.passed
+    assert result.details == [{"code": "201", "census_2001": 1000, "january_2002": 1011}]
 
 
 def test_every_province_outside_sardinia_needs_its_own_nuts3():
@@ -166,7 +183,7 @@ def eurostat_client(torino_2021: int) -> ThrottledClient:
 
 
 def test_validate_writes_the_report_and_fails_on_a_difference(interim, tmp_path):  # noqa: F811
-    harmonise(IstatAdapter(interim), interim)
+    harmonise(make_adapter(interim), interim)
     # The miniature has 3,000 people in Torino in 2021; Eurostat says 2,900.
     with pytest.raises(ValidationError, match="FAIL eurostat_provinces"):
         validate(eurostat_client(2900), tmp_path / "raw", interim)
@@ -180,7 +197,7 @@ def test_validate_writes_the_report_and_fails_on_a_difference(interim, tmp_path)
 
 
 def test_validate_passes_when_everything_agrees(interim, tmp_path):  # noqa: F811
-    harmonise(IstatAdapter(interim), interim)
+    harmonise(make_adapter(interim), interim)
     report = validate(eurostat_client(3000), tmp_path / "raw", interim)
     assert report.passed
     assert report.eurostat_years == "2002-2021"

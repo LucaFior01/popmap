@@ -5,7 +5,7 @@
 import type { Feature, MultiPolygon, Polygon } from "geojson";
 import { feature } from "topojson-client";
 import type { GeometryCollection, Topology } from "topojson-specification";
-import type { SeriesBreak } from "./metrics";
+import { decimalYear, type SeriesBreak } from "./metrics";
 import type { Scope } from "./scope";
 
 /** One time point of a scope (ADR 0024): every unit's values are aligned with this list. */
@@ -100,12 +100,13 @@ export class PopulationTable {
   }
 
   /**
-   * The time of `year`'s observation, in years, for the annualised rate.
-   * Every observation so far is on 1 January, so this is the year itself;
-   * observations on other days (census history) will give a fraction.
+   * The time of `year`'s observation, in years, for the annualised rate:
+   * its exact date as a decimal year (ADR 0015). 1 January gives the year
+   * itself; the census of 4 November 1951 gives 1951.84.
    */
   time(year: number): number {
-    return year;
+    const observation = this.observation(year);
+    return observation === undefined ? year : decimalYear(observation.ref_date);
   }
 
   /** The observation of `year`. */

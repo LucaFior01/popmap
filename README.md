@@ -4,7 +4,7 @@ An interactive, bilingual (English and Italian) map of how population changed, i
 
 - **World**: every country, 1950 to today, from the UN's World Population Prospects.
 - **Europe**: countries and NUTS 2 and NUTS 3 regions, 2014 to the latest year, from Eurostat.
-- **Italy**: regions and provinces, 2002 to today, from ISTAT.
+- **Italy**: regions and provinces, from the 1951 census to today, from ISTAT: every ten years to 2001, then every year.
 
 Pick a map, a base year and a comparison year, then drag the comparison year or press Play. Two views:
 
@@ -39,7 +39,7 @@ uv run popmap build --scope world   # one map: world and europe take under a min
 (cd site && npm run build)    # the static site in site/dist/
 ```
 
-`uv run popmap --help` lists the individual steps of the Italy map (`fetch-population`, `fetch-boundaries`, `build-crosswalk`, `harmonise`, `validate`, `export`). Downloads are cached in `data/raw/` and intermediate tables go in `data/interim/`; neither is committed. If ISTAT refuses a request (HTTP 429), the run stops with a message and leaves the previous data in place: wait a day before retrying, as ISTAT blocks addresses that insist.
+`uv run popmap --help` lists the individual steps of the Italy map (`fetch-population`, `fetch-boundaries`, `build-crosswalk`, `harmonise`, `validate`, `export`). Downloads are cached in `data/raw/` and intermediate tables go in `data/interim/`; neither is committed. The census figures for 1951–2001 are the exception: `uv run popmap fetch-census` downloads them once into `data/census/`, which is committed, and the build reads them from there (ADR 0014). If ISTAT refuses a request (HTTP 429), the run stops with a message and leaves the previous data in place: wait a day before retrying, as ISTAT blocks addresses that insist.
 
 Checks:
 
@@ -63,6 +63,7 @@ Three GitHub Actions workflows in `.github/workflows/`:
 |---|---|---|
 | ISTAT, [population on 1 January](https://demo.istat.it/app/?i=POS) (POSAS, 2019 onward) | population by municipality | CC BY 4.0 |
 | ISTAT, [intercensal reconstruction](https://demo.istat.it/app/?i=RIC) (2002–2019) | population by municipality | CC BY 4.0 |
+| ISTAT, resident population at the censuses 1951–2001 on today's boundaries ([SDMX `DF_DCSS_POPRES_SERIES_TV_1`](https://esploradati.istat.it/databrowser/)) | population by municipality before 2002 | CC BY 4.0 |
 | ISTAT, [administrative boundaries for statistical purposes](https://www.istat.it/notizia/confini-delle-unita-amministrative-a-fini-statistici-al-1-gennaio-2018-2/), 1 January 2026, generalised | shapes, centroids | CC BY 4.0 |
 | ISTAT, [SITUAS](https://situas.istat.it/) and the Sardinian code file | municipal changes since 1991, NUTS codes | CC BY 4.0 |
 | Eurostat, [`demo_r_pjanaggr3`](https://ec.europa.eu/eurostat/databrowser/view/demo_r_pjanaggr3/default/table) | Europe: population by NUTS 3 region; Italy: validation | reuse with acknowledgement, Decision 2011/833/EU |
@@ -76,6 +77,7 @@ The published data are ISTAT's, changed as follows: re-expressed on the 1 Januar
 
 ## Known limitations
 
+- **Census years before 2002.** 1951–2001 are census counts on census day (October or November), every ten years, with no figures in between; from 2002 the figures are for 1 January. Growth rates use the exact time between dates. The map warns when a period crosses 2001/2002 (ADR 0015). Censuses before 1951 are not included: they exist only as scanned volumes.
 - **Two series, one join.** 2002–2018 come from ISTAT's intercensal reconstruction, 2019 onward from the permanent census. On 2019, the year both cover, they agree exactly for every municipality. The map still warns when a period crosses the join, as the method differs.
 - **The latest year is an estimate.** ISTAT's 1 January 2026 figures are provisional and marked as such.
 - **Partial transfers of territory are not split.** When part of a municipality moved to another (rare since 2002), its people stay where ISTAT counted them (ADR 0005). Only one such transfer crosses a province boundary: Posada and Budoni, 2011.
@@ -86,4 +88,4 @@ The published data are ISTAT's, changed as follows: re-expressed on the 1 Januar
 - **The world's latest years are projections.** The UN's estimates end in 2023; 1 January 2024 onward is its medium projection, and is marked as such.
 - **Some UN areas are drawn inside another country.** Natural Earth draws Réunion, Guadeloupe, Martinique, French Guiana and Mayotte as part of France, and Bonaire, Sint Eustatius and Saba as part of the Netherlands, so their people are counted there. Gibraltar and Tokelau have no shape and are not drawn. `src/popmap/world/map_units.csv` lists every such case.
 - **No subnational figures outside Europe.** No official source gives yearly population by region for the whole world (ADR 0020).
-- Municipalities and census years before 2002 are not part of this version (SPEC section 10).
+- Municipalities, censuses before 1951 and yearly figures before 2002 are not part of this version (SPEC section 10).
