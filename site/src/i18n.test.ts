@@ -26,6 +26,9 @@ describe("interface strings", () => {
     expect(dateLabel("it", 2026, ["estimate"])).toBe("1° gennaio 2026 (stima)");
     expect(dateLabel("en", 2026, ["projection"])).toBe("1 January 2026 (projection)");
     expect(dateLabel("en", 2026, ["break"])).toBe("1 January 2026");
+    expect(dateLabel("en", 2026, [], "2026-01-01")).toBe("1 January 2026");
+    expect(dateLabel("en", 1951, [], "1951-11-04")).toBe("4 November 1951");
+    expect(dateLabel("it", 1951, [], "1951-11-04")).toBe("4 novembre 1951");
     expect(formatInteger("en", 1234567)).toBe("1,234,567");
     expect(formatInteger("it", 1234567)).toBe("1.234.567");
   });

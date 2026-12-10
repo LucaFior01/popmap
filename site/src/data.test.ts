@@ -48,6 +48,17 @@ describe("population table, format 2", () => {
   it("takes the time of 1 January observations to be the year", () => {
     expect(table.time(2015)).toBe(2015);
   });
+
+  it("takes the time of a census day as a fraction of its year", () => {
+    const census = new PopulationTable({
+      ...FILE,
+      observations: [
+        { year: 1951, ref_date: "1951-11-04", concept: "resident", series: "census", flags: [] },
+        ...FILE.observations,
+      ],
+    });
+    expect(census.time(1951)).toBeCloseTo(1951 + 307 / 365, 9);
+  });
 });
 
 describe("total for 'relative to'", () => {
