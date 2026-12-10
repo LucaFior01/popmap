@@ -206,7 +206,9 @@ function start(first: SiteData): void {
     const features = data.units[state.level] ?? [];
     const levelLabel = t(lang, `level_${state.level}` as StringKey);
     canvas.setLevel(scope, state.level, features, levelLabel);
-    const key = [scope, state.base, state.level, state.metric, state.relative].join("|");
+    // The scale is fixed while the comparison year moves on one side of the base (ADR 0027).
+    const side = state.comparison >= state.base ? "after" : "before";
+    const key = [scope, state.base, side, state.level, state.metric, state.relative].join("|");
     if (key !== deviationKey) {
       deviation = deviationForBase(data.table, features, state, years());
       deviationKey = key;
