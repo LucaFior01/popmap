@@ -74,14 +74,25 @@ function valueOf(
  * moves (SPEC section 8.2), unless a few outliers would wash the map out
  * (ADR 0025). Units without a figure are skipped.
  */
+/**
+ * The comparison years the colour scale is fitted to (ADR 0027): those on
+ * the same side of the base year as the chosen comparison year, the base
+ * year included. With census years back to 1951, fitting a 2014 base to
+ * every year would let 1951-2014 set the colours of 2014-2026 and wash
+ * them out; now the scale changes only when the slider crosses the base.
+ */
+export function yearsOnSide(years: readonly number[], base: number, comparison: number): number[] {
+  return years.filter((year) => (comparison >= base ? year >= base : year <= base));
+}
+
 export function deviationForBase(
   table: PopulationTable,
   features: UnitFeature[],
   state: AppState,
-  years: number[],
+  years: readonly number[],
 ): number {
   const values: number[] = [];
-  for (const year of years) {
+  for (const year of yearsOnSide(years, state.base, state.comparison)) {
     const total = state.relative ? totalIndex(table, features, state.base, year) : undefined;
     for (const f of features) {
       const id = f.properties.unit_id;
