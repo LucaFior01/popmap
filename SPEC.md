@@ -1,12 +1,14 @@
 # Italian population change map: specification
 
-Version 1.3, 10 December 2026. Written for Claude Code. Read the whole file before writing any code.
+Version 1.4, 10 December 2026. Written for Claude Code. Read the whole file before writing any code.
 
 Changes in 1.1, after the data-source checks recorded in ADRs 0001–0005: population now comes from ISTAT bulk files, with SDMX as a cross-check (section 5.1). Sardinia's reform took effect on 1 January 2026, giving 110 provinces (section 4.2). The reference municipality list comes from SITUAS at a fixed date (section 4.1).
 
 Changes in 1.2: the reconstruction runs to 2019 and is read from the per-municipality file (ADR 0007, section 5.1).
 
 Changes in 1.3: the site has three maps, called scopes: the world by country (UN WPP), Europe by NUTS region (Eurostat) and Italy (ISTAT, unchanged). See section 4.5 and ADRs 0020–0025. Section 10.2 is now built.
+
+Changes in 1.4: the Italy scope reaches back to 1951 with the censuses of 1951–2001, on today's boundaries, dated on census day (section 5.1, ADRs 0014–0015). Section 10.1 is built from 1951; earlier censuses are left out.
 
 ## 0. How to work on this repo
 
@@ -103,10 +105,11 @@ A scope is one map with its own reference geography, levels, sources, projection
 
 ### 5.1 Population: ISTAT (primary)
 
-- Concept: resident population on 1 January, total, by municipality.
+- Concept: resident population on 1 January, total, by municipality. Before 2002: resident population on census day.
 - **Primary source: bulk files on `demo.istat.it`** (ADR 0002). The SDMX service cannot deliver the municipal table: the all-municipality request for one year timed out after 15 minutes, and the per-region request failed with a server error.
   - 2019 onward (permanent census): one file per year, `POSAS_<YYYY>_it_Comuni.zip`, linked from `https://demo.istat.it/app/?i=POS`.
   - 2002 to 2019 (intercensal reconstruction): one file, `PopolazioneEta-SingolaArea-Comuni.zip`, linked from `https://demo.istat.it/app/?i=RIC` (ADR 0007). It is coded on one later municipality list (7,914 municipalities), not on each year's list. Its 2019 is used only to check the join with POSAS; the map uses POSAS for 2019.
+  - 1951 to 2001 (censuses, ADR 0014): SDMX `DF_DCSS_POPRES_SERIES_TV_1`, one request for every area, on the same 7,914-municipality list. Downloaded once by `popmap fetch-census` and kept in `data/census/`, because the figures never change and the request takes minutes.
 - The bulk downloads are fully automated. File URLs are discovered from the links on those pages, not hard-coded. Every file's URL, retrieval time, size and SHA-256 checksum go into the manifest. The scheduled run detects new yearly files and revised files (changed checksum).
 - **Cross-check: SDMX REST** at `https://esploradati.istat.it/SDMXWS`. Dataflows `22_289_DF_DCIS_POPRES1_24` (2019 onward) and `164_164_DF_DCIS_RICPOPRES2011_24` (2002–2019). Use it for a few single-municipality queries per run only. Limit of 5 queries per minute per IP, with a block of one to two days if exceeded.
 - The latest year is published as an estimate (flagged `e` in SDMX, "stima" in the bulk file). Carry the flag through to the front end.
@@ -243,7 +246,10 @@ TypeScript:
 
 ## 10. Roadmap after the PoC (design for it, do not build it)
 
-### 10.1 History back to 1861
+### 10.1 History back to 1861 (built from 1951 in 1.4)
+
+What was built: the censuses of 1951, 1961, 1971, 1981, 1991 and 2001, from ISTAT's SDMX series `DF_DCSS_POPRES_SERIES_TV_1`, which is already on today's municipalities (ADR 0014). Each figure keeps its census day; the slider snaps to the years that exist, with no interpolation; growth rates use the exact time between dates; a break separates the 2001 census from 1 January 2002 (ADR 0015). The table is downloaded once with `popmap fetch-census` and kept in `data/census/`. Not built: 1861–1936 (scanned volumes only) and the yearly reconstructions 1982–2001 (on the municipality lists of their time). The original notes follow.
+
 
 - ISTAT has published municipal census populations re-expressed on later boundaries (a current-boundary series for 1861-2011, and a documented reconstruction of 1951-2011 at 2011 boundaries). Find machine-readable versions, then chain 2011 boundaries to the reference geography with the crosswalk.
 - Before 1982 only census years exist, and there was no census in 1891 or 1941. The year slider must either snap to available years or interpolate, with interpolated years marked. Decide later.
