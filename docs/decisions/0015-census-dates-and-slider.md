@@ -1,6 +1,6 @@
 # 0015. Census years on the map: exact dates, a snapping slider, no interpolation
 
-Status: Proposed (10 December 2026).
+Status: Accepted (10 December 2026), as proposed.
 
 ## Context
 

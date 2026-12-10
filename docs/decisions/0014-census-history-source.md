@@ -1,6 +1,6 @@
 # 0014. History before 2002: ISTAT's census series on today's boundaries, kept in the repository
 
-Status: Proposed (10 December 2026).
+Status: Accepted (10 December 2026), as proposed.
 
 ## Context
 
