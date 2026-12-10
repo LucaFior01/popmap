@@ -50,7 +50,7 @@ Option A, every year precomputed, morphed in the browser.
 ## Consequences
 
 - One new Python dependency, `scipy`, for the cosine transform and interpolation (and `scipy-stubs` for type checks).
-- Size: about 1.2 MB for Italy's provinces (31 years; about 0.3 MB compressed, as GitHub Pages serves it), about 3 to 8 MB per level for the world and for Europe's NUTS 3. Nothing of it is loaded until the map type is picked, so the first load is unchanged (SPEC section 8.7).
-- `popmap build` takes about 20 minutes longer.
-- Small units cannot grow beyond what the grid can draw: a country such as Singapore or Malta stays a dot. The quality figures in each file say how close each year came.
+- Size, as written on 10 December 2026 (compressed, as GitHub Pages serves it, in brackets): Italy's provinces 1.2 MB (0.34 MB) for 31 years, regions 0.6 MB (0.14 MB); the world 3.8 MB (1.1 MB) for 77 years; Europe's NUTS 3 2.2 MB (0.64 MB), NUTS 2 0.6 MB, countries 0.1 MB. Nothing of it is loaded until the map type is picked, and then only the level shown, so the first load is unchanged (SPEC section 8.7).
+- `popmap cartograms` took 16 minutes for all three scopes on the development machine; `popmap build` takes that much longer, and the monthly workflow's time limit goes from 60 to 90 minutes.
+- Quality, measured the same day: the median unit is within 0.5% of its target area for Italy's provinces, 1–2% for Europe and about 4% for the world. Weighted by population, 98% of the world's people and 94% of Europe's (NUTS 3) live in units within 10% of their target. The misses are small units that the grid cannot draw at their full size: island states such as Singapore, Malta or the Maldives stay dots, and German city districts (Munich inside its surrounding district) stay smaller than they should. Each file records the median error and the share of units within 10% for every year.
 - Each year's map is computed on its own, so a unit that barely changed can still wobble slightly between years. Starting each year from the previous one would remove the wobble but make results depend on the order of computation.
