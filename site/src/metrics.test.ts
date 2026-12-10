@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import {
   absoluteChange,
   annualisedRate,
+  decimalYear,
   index,
   metricValue,
   percentChange,
@@ -16,6 +17,8 @@ interface Case {
   p_comparison: number;
   base: number;
   comparison: number;
+  base_date: string;
+  comparison_date: string;
   national_index: number;
   index: number;
   percent_change: number;
@@ -27,7 +30,12 @@ interface Case {
 
 const fixtures = JSON.parse(
   readFileSync(new URL("../../tests/fixtures/metrics_cases.json", import.meta.url), "utf-8"),
-) as { tolerance: number; breaks: [number, number][]; cases: Case[] };
+) as {
+  tolerance: number;
+  breaks: [number, number][];
+  decimal_years: [string, number][];
+  cases: Case[];
+};
 const breaks = fixtures.breaks.map(([before, after]) => ({ before, after }));
 const close = (actual: number, expected: number) =>
   expect(Math.abs(actual - expected)).toBeLessThanOrEqual(fixtures.tolerance);
@@ -37,11 +45,19 @@ describe("shared metric cases", () => {
     close(index(c.p_base, c.p_comparison), c.index);
     close(percentChange(c.p_base, c.p_comparison), c.percent_change);
     expect(absoluteChange(c.p_base, c.p_comparison)).toBe(c.absolute_change);
-    const rate = annualisedRate(c.p_base, c.p_comparison, c.base, c.comparison);
+    const b = decimalYear(c.base_date);
+    const t = decimalYear(c.comparison_date);
+    const rate = annualisedRate(c.p_base, c.p_comparison, b, t);
     if (c.annualised === null) expect(rate).toBeNaN();
     else close(rate, c.annualised);
     close(relativeIndex(index(c.p_base, c.p_comparison), c.national_index), c.relative_index);
     expect(spansBreak(c.base, c.comparison, breaks)).toBe(c.spans_break);
+  });
+});
+
+describe("decimal years", () => {
+  it.each(fixtures.decimal_years)("%s", (refDate, expected) => {
+    close(decimalYear(refDate), expected);
   });
 });
 

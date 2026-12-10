@@ -9,6 +9,10 @@ Which figures are used (SPEC section 5.1, ADR 0007):
   series "reconstruction". It is on one municipality list (1 January 2020).
 - From the first POSAS year (2019): POSAS, series "posas". The reconstruction's
   overlapping years are left out here and only used by the validation step.
+- Before 2002: the censuses of 1951 to 2001, series "census", each dated on
+  its census day (ADR 0014). They are on the same municipality list as the
+  reconstruction, read from the table that `popmap fetch-census` keeps in
+  the repository.
 
 Each table's list date is not assumed but found by `match_list_date`, because
 ISTAT is inconsistent about events that take effect on 1 January.
@@ -26,7 +30,7 @@ from popmap import fetch_population as step1
 from popmap.adapter import OBSERVATION_COLUMNS, UNIT_COLUMNS, SourceMetadata
 from popmap.crosswalk import match_list_date
 from popmap.harmonise import to_reference
-from popmap.istat import demo_site, sardinia_codes, situas
+from popmap.istat import census, demo_site, sardinia_codes, situas
 from popmap.istat.boundaries import BOUNDARIES_PAGE_URL
 from popmap.raw_cache import DownloadRecord
 
@@ -38,9 +42,17 @@ RECONSTRUCTION_LIST_YEAR = 2020  # the reconstruction is on the list of 1 Januar
 ISTAT_LICENCE = "CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), source: ISTAT"
 
 
-# The method change between the reconstruction (to 2018) and POSAS (from 2019),
-# SPEC section 5.1. `before` and `after` are the two years either side.
+# Changes of source or method, SPEC section 5.1. `before` and `after` are
+# the two years either side.
 SERIES_BREAKS: list[dict[str, object]] = [
+    {
+        "before": 2001,
+        "after": 2002,
+        "en": "Up to 2001 figures are census counts on census day (October or November); "
+        "from 2002 they are ISTAT's estimates for 1 January.",
+        "it": "Fino al 2001 i dati sono conteggi del censimento alla data del censimento "
+        "(ottobre o novembre); dal 2002 sono stime dell'ISTAT al 1° gennaio.",
+    },
     {
         "before": 2018,
         "after": 2019,
@@ -48,7 +60,7 @@ SERIES_BREAKS: list[dict[str, object]] = [
         "intercensal reconstruction.",
         "it": "Dal 2019 i dati provengono dal censimento permanente; fino al 2018 dalla "
         "ricostruzione intercensuaria dell'ISTAT.",
-    }
+    },
 ]
 
 
@@ -60,8 +72,9 @@ class IstatAdapter:
     levels = ["municipality", "province", "region", "country"]
     map_levels = ["region", "province"]
 
-    def __init__(self, interim_dir: Path) -> None:
+    def __init__(self, interim_dir: Path, census_dir: Path = census.CENSUS_DIR) -> None:
         self.interim_dir = interim_dir
+        self.census_dir = census_dir
         self._crosswalk: pd.DataFrame | None = None
 
     def _read(self, name: str) -> pd.DataFrame:
@@ -160,12 +173,12 @@ class IstatAdapter:
         return self._crosswalk
 
     def population(self) -> pd.DataFrame:
-        """Reconstruction years before the first POSAS year, then every POSAS year."""
+        """Census years, reconstruction years before the first POSAS year, every POSAS year."""
         posas = self._read(step1.POSAS_TABLE)
         reconstruction = self._read(step1.RECONSTRUCTION_TABLE)
         first_posas = int(posas["year"].min())
 
-        frames = []
+        frames = [self.census_observations()]
         list_date = match_list_date(
             self.crosswalk(), set(reconstruction["municipality_code"]), RECONSTRUCTION_LIST_YEAR
         )
@@ -177,6 +190,20 @@ class IstatAdapter:
             )
             frames.append(observations(table, list_date, "posas"))
         return pd.concat(frames, ignore_index=True)[OBSERVATION_COLUMNS]
+
+    def census_observations(self) -> pd.DataFrame:
+        """The census years 1951-2001 as observations dated on each census day (ADR 0014).
+
+        ISTAT re-expressed them on a recent municipality list; which one is
+        found like the reconstruction's, which the census table matches.
+        """
+        table, _ = census.read_census(self.census_dir)
+        list_date = match_list_date(
+            self.crosswalk(), set(table["municipality_code"]), RECONSTRUCTION_LIST_YEAR
+        )
+        result = observations(table, list_date, "census", is_estimate=False)
+        result["ref_date"] = table["year"].map(census.CENSUS_DATES).to_numpy()
+        return result
 
     def reconstruction_overlap(self) -> pd.DataFrame:
         """The years in both the reconstruction and POSAS, from both, on reference municipalities.
@@ -225,9 +252,11 @@ class IstatAdapter:
         for name in (step1.DOWNLOADS_LIST, step2.DOWNLOADS_LIST, step3.DOWNLOADS_LIST):
             path = self.interim_dir / name
             downloads += [DownloadRecord(**e) for e in json.loads(path.read_text(encoding="utf-8"))]
+        downloads.append(census.read_census(self.census_dir)[1])
         pages = {
             "ISTAT POSAS": demo_site.POS_PAGE_URL,
             "ISTAT reconstruction 2002-2019": demo_site.RIC_PAGE_URL,
+            "ISTAT censuses 1951-2001 (SDMX)": census.census_url(),
             "ISTAT boundaries": BOUNDARIES_PAGE_URL,
             "ISTAT SITUAS": situas.SITUAS_URL,
             "ISTAT Sardinian codes": sardinia_codes.CODES_PAGE_URL,
@@ -238,8 +267,8 @@ class IstatAdapter:
         return SourceMetadata(
             scheme=self.scheme,
             reference_version=self.reference_version(),
-            population_concept="Resident population on 1 January",
-            date_convention="1 January of each year",
+            population_concept="Resident population",
+            date_convention="Census day for 1951-2001, 1 January from 2002",
             nuts_version=situas.NUTS_VERSION,
             sources=sources,
             downloads=downloads,

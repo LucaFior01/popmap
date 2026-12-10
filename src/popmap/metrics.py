@@ -14,9 +14,16 @@ For a base year b and a comparison year t, with populations P_b and P_t:
 
 t may be earlier than b; every formula stays defined (the annualised rate
 then has a negative exponent, which still compounds back to the index).
+
+For the annualised rate, b and t are points in time measured in years,
+from each figure's exact reference date (`decimal_year`, ADR 0015): a
+census on 4 November 1951 is 1951.84, so 1951 to 2002 is 50.16 years, not
+51. For figures on 1 January the result is the same as with whole years.
 """
 
+import calendar
 import math
+from datetime import date
 
 
 def index(p_base: float, p_comparison: float) -> float:
@@ -34,8 +41,22 @@ def absolute_change(p_base: float, p_comparison: float) -> float:
     return p_comparison - p_base
 
 
-def annualised_rate(p_base: float, p_comparison: float, base: int, comparison: int) -> float:
-    """Yearly growth rate (0.01 = 1% a year) that compounds from P_b to P_t; NaN when t = b."""
+def decimal_year(ref_date: str) -> float:
+    """A reference date ("1951-11-04") as a point in time in years (1951.84).
+
+    The year plus the fraction of it already gone: 1 January is the whole
+    year, and each day adds 1/365 (1/366 in a leap year).
+    """
+    day = date.fromisoformat(ref_date)
+    days_in_year = 366 if calendar.isleap(day.year) else 365
+    return day.year + (day.timetuple().tm_yday - 1) / days_in_year
+
+
+def annualised_rate(p_base: float, p_comparison: float, base: float, comparison: float) -> float:
+    """Yearly growth rate (0.01 = 1% a year) that compounds from P_b to P_t; NaN when t = b.
+
+    `base` and `comparison` are times in years, from `decimal_year`.
+    """
     if comparison == base:
         return math.nan
     return float((p_comparison / p_base) ** (1 / (comparison - base)) - 1)
@@ -49,7 +70,8 @@ def relative_index(unit_index: float, national_index: float) -> float:
 def spans_break(base: int, comparison: int, breaks: list[tuple[int, int]]) -> bool:
     """True if the years between b and t (either order) cross a series break.
 
-    A break `(before, after)` lies between 1 January of `before` and of `after`.
+    `base` and `comparison` are year labels, not decimal years. A break
+    `(before, after)` lies between the observations labelled `before` and `after`.
     """
     low, high = min(base, comparison), max(base, comparison)
     return any(low <= before and after <= high for before, after in breaks)

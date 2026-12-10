@@ -43,7 +43,9 @@ export function tooltipContent(unit: UnitView, context: TooltipContext): HTMLEle
 
   const population = (year: number, value: number) =>
     row(
-      t(lang, "population_on", { date: dateLabel(lang, year, table.flags(unit.unitId, year)) }),
+      t(lang, "population_on", {
+        date: dateLabel(lang, year, table.flags(unit.unitId, year), table.observation(year)?.ref_date),
+      }),
       Number.isFinite(value) ? formatInteger(lang, value) : t(lang, "no_data"),
     );
   const list = document.createElement("dl");

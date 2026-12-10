@@ -7,6 +7,10 @@
 //   absolute change  = P_t − P_b
 //   annualised rate  = (P_t / P_b)^(1 / (t − b)) − 1, undefined (NaN) when t = b
 //   relative index   = unit index / national index × 100
+//
+// For the annualised rate, b and t are points in time in years, from each
+// figure's exact reference date (decimalYear, ADR 0015): a census on
+// 4 November 1951 is 1951.84. Breaks use the year labels instead.
 
 export type MetricName = "index" | "percent" | "absolute" | "rate";
 
@@ -20,6 +24,19 @@ export function percentChange(pBase: number, pComparison: number): number {
 
 export function absoluteChange(pBase: number, pComparison: number): number {
   return pComparison - pBase;
+}
+
+/**
+ * A reference date ("1951-11-04") as a point in time in years (1951.84):
+ * the year plus the fraction of it already gone, 1/365 a day (1/366 in a leap year).
+ */
+export function decimalYear(refDate: string): number {
+  const year = Number(refDate.slice(0, 4));
+  const month = Number(refDate.slice(5, 7));
+  const day = Number(refDate.slice(8, 10));
+  const dayOfYear = (Date.UTC(year, month - 1, day) - Date.UTC(year, 0, 1)) / 86_400_000;
+  const daysInYear = (Date.UTC(year + 1, 0, 1) - Date.UTC(year, 0, 1)) / 86_400_000;
+  return year + dayOfYear / daysInYear;
 }
 
 export function annualisedRate(
@@ -36,13 +53,13 @@ export function relativeIndex(unitIndex: number, nationalIndex: number): number 
   return (unitIndex / nationalIndex) * 100;
 }
 
-/** A series break lies between 1 January of `before` and 1 January of `after`. */
+/** A series break lies between the observations labelled `before` and `after`. */
 export interface SeriesBreak {
   before: number;
   after: number;
 }
 
-/** True if the years between b and t (in either order) cross a series break. */
+/** True if the year labels b and t (in either order) are either side of a series break. */
 export function spansBreak(base: number, comparison: number, breaks: SeriesBreak[]): boolean {
   const low = Math.min(base, comparison);
   const high = Math.max(base, comparison);

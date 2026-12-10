@@ -56,15 +56,29 @@ export function formatPercent(lang: Language, value: number, digits = 2): string
 
 /**
  * "1 January 2026" or "1° gennaio 2026", followed by "(estimate)" or
- * "(projection)" when the figure carries that flag. `refDate`, the
- * observation's exact date, is accepted for observations not on 1 January
- * (census history); every observation so far is on 1 January.
+ * "(projection)" when the figure carries that flag. When `refDate`, the
+ * observation's exact date, is not 1 January (a census day, ADR 0015), the
+ * label gives that date instead: "4 November 1951", "4 novembre 1951".
  */
 export function dateLabel(lang: Language, year: number, flags: string[] = [], refDate?: string): string {
-  void refDate;
-  const date = t(lang, "date", { year });
+  const date =
+    refDate !== undefined && !refDate.endsWith("-01-01")
+      ? exactDate(lang, refDate)
+      : t(lang, "date", { year });
   const notes = (["estimate", "projection"] as const).filter((flag) => flags.includes(flag));
   return notes.length > 0 ? `${date} (${notes.map((flag) => t(lang, flag)).join(", ")})` : date;
+}
+
+/** An ISO date ("1951-11-04") written out in the interface language. */
+function exactDate(lang: Language, refDate: string): string {
+  const [year, month, day] = [refDate.slice(0, 4), refDate.slice(5, 7), refDate.slice(8, 10)];
+  const when = Date.UTC(Number(year), Number(month) - 1, Number(day));
+  return new Intl.DateTimeFormat(LOCALES[lang], {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(when);
 }
 
 const REGION_NAMES_EN: Record<string, string> = regionNamesEn;
