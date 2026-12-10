@@ -22,6 +22,7 @@ from popmap.harmonise import HarmoniseError, harmonise
 from popmap.http import SourceUnavailableError, ThrottledClient
 from popmap.istat.adapter import IstatAdapter
 from popmap.istat.boundaries import GENERALISED_FILE, BoundaryError
+from popmap.istat.census import CENSUS_DIR, CensusFormatError, fetch_census
 from popmap.istat.demo_site import DiscoveryError
 from popmap.istat.posas import PosasFormatError
 from popmap.istat.reconstruction import ReconstructionFormatError
@@ -51,6 +52,7 @@ SOURCE_PROBLEMS = (
     SituasFormatError,
     CrosswalkError,
     SardiniaCodesError,
+    CensusFormatError,
 )
 # Failures of the pipeline's own checks, or a step run before the ones it needs.
 PIPELINE_PROBLEMS = (
@@ -183,6 +185,16 @@ def run_export() -> int:
     return 0
 
 
+def run_fetch_census() -> int:
+    """Download the census series 1951-2001 once and keep it in the repository (ADR 0014)."""
+    table = fetch_census(ThrottledClient())
+    totals = table.groupby("year")["population"].sum()
+    for year, total in totals.items():
+        print(f"  census {year}: Italy {total:,}")
+    print(f"Written to {CENSUS_DIR}/. Commit it: `popmap build` reads it from there.")
+    return 0
+
+
 def run_build() -> int:
     """Every step in order; the first failure stops the run and keeps the last good data."""
     for name, (function, _) in COMMANDS.items():
@@ -234,11 +246,18 @@ def main(argv: list[str] | None = None) -> int:
         help="list new or revised ISTAT bulk files since an earlier manifest (exit 3 if none)",
     )
     changes.add_argument("previous", type=Path, help="the manifest.json of the last release")
+    # Not part of `build`: the census table is downloaded once and committed (ADR 0014).
+    commands.add_parser(
+        "fetch-census",
+        help=f"download the 1951-2001 census series into {CENSUS_DIR}/ (one slow SDMX request)",
+    )
     args = parser.parse_args(argv)
     if args.command == "release-changes":
         return run_release_changes(args.previous)
 
     try:
+        if args.command == "fetch-census":
+            return run_fetch_census()
         return COMMANDS[args.command][0]()
     except PIPELINE_PROBLEMS as error:
         print(f"popmap {args.command} failed; previous outputs are unchanged.", file=sys.stderr)
