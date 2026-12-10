@@ -9,7 +9,6 @@ import pytest
 from popmap.eurostat import DATA_URL
 from popmap.harmonise import harmonise
 from popmap.http import ThrottledClient
-from popmap.istat.adapter import IstatAdapter
 from popmap.validate import (
     REPORT,
     Transfer,
@@ -21,7 +20,7 @@ from popmap.validate import (
     check_overlap,
     validate,
 )
-from tests.istat.test_adapter import interim  # noqa: F401  (a pytest fixture)
+from tests.istat.test_adapter import interim, make_adapter  # noqa: F401  (interim is a fixture)
 
 UNITS = pd.DataFrame(
     {
@@ -166,7 +165,7 @@ def eurostat_client(torino_2021: int) -> ThrottledClient:
 
 
 def test_validate_writes_the_report_and_fails_on_a_difference(interim, tmp_path):  # noqa: F811
-    harmonise(IstatAdapter(interim), interim)
+    harmonise(make_adapter(interim), interim)
     # The miniature has 3,000 people in Torino in 2021; Eurostat says 2,900.
     with pytest.raises(ValidationError, match="FAIL eurostat_provinces"):
         validate(eurostat_client(2900), tmp_path / "raw", interim)
@@ -180,7 +179,7 @@ def test_validate_writes_the_report_and_fails_on_a_difference(interim, tmp_path)
 
 
 def test_validate_passes_when_everything_agrees(interim, tmp_path):  # noqa: F811
-    harmonise(IstatAdapter(interim), interim)
+    harmonise(make_adapter(interim), interim)
     report = validate(eurostat_client(3000), tmp_path / "raw", interim)
     assert report.passed
     assert report.eurostat_years == "2002-2021"

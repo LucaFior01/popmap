@@ -2,7 +2,8 @@
 
 Two reference municipalities in UTS 201 (Torino), region 01. Municipality
 001099 was merged into 001002, a new code, on 1 January 2021; POSAS 2021
-already includes that merger, as POSAS 2023 really does.
+already includes that merger, as POSAS 2023 really does. The census table
+is on the reconstruction's list, like ISTAT's (ADR 0014).
 """
 
 import json
@@ -15,9 +16,10 @@ from popmap import build_crosswalk as step3
 from popmap import fetch_boundaries as step2
 from popmap import fetch_population as step1
 from popmap.harmonise import harmonise_adapter
+from popmap.istat import census
 from popmap.istat.adapter import IstatAdapter
 from popmap.istat.boundaries import read_boundaries
-from popmap.raw_cache import store
+from popmap.raw_cache import DownloadRecord, store
 from tests.istat.test_boundaries import layers, write_zip
 
 
@@ -69,15 +71,38 @@ def interim(tmp_path: Path) -> Path:
     ).to_parquet(folder / step1.POSAS_TABLE)
     for name in (step1.DOWNLOADS_LIST, step3.DOWNLOADS_LIST):
         (folder / name).write_text("[]")
+    census_table = pd.DataFrame(
+        {
+            "municipality_code": ["001001", "001099"] * len(census.CENSUS_DATES),
+            "year": [year for year in census.CENSUS_DATES for _ in range(2)],
+            "population": [2000, 500] * len(census.CENSUS_DATES),
+        }
+    )
+    census_record = DownloadRecord(
+        url=census.census_url(), retrieved_at="now", size_bytes=1, sha256="0" * 64
+    )
+    census.write_census(census_table, census_record, census_dir(folder))
     return folder
 
 
+def census_dir(interim: Path) -> Path:
+    return interim.parent / "census"
+
+
+def make_adapter(interim: Path) -> IstatAdapter:
+    return IstatAdapter(interim, census_dir(interim))
+
+
 def test_population_uses_reconstruction_before_posas_and_finds_each_list(interim):
-    observed = IstatAdapter(interim).population()
+    observed = make_adapter(interim).population()
     by_date = observed.groupby("ref_date").agg(
         series=("series", "first"), list_date=("list_date", "first")
     )
     assert by_date.to_dict(orient="index") == {
+        **{
+            date: {"series": "census", "list_date": "2019-12-31"}
+            for date in census.CENSUS_DATES.values()
+        },
         "2018-01-01": {"series": "reconstruction", "list_date": "2019-12-31"},
         "2019-01-01": {"series": "posas", "list_date": "2018-12-31"},
         "2021-01-01": {"series": "posas", "list_date": "2021-01-01"},  # merger included
@@ -85,7 +110,7 @@ def test_population_uses_reconstruction_before_posas_and_finds_each_list(interim
 
 
 def test_units_have_hierarchy_names_and_nuts_where_territories_match(interim):
-    units = IstatAdapter(interim).units().set_index(["level", "code"])
+    units = make_adapter(interim).units().set_index(["level", "code"])
     assert units.loc[("municipality", "001001"), "parent_code"] == "201"
     assert units.loc[("province", "201"), "nuts3"] == "ITC11"
     assert units.loc[("region", "01"), "name"] == "Piemonte"
@@ -93,16 +118,18 @@ def test_units_have_hierarchy_names_and_nuts_where_territories_match(interim):
 
 
 def test_harmonised_table_conserves_people_at_every_level(interim):
-    table = harmonise_adapter(IstatAdapter(interim))
+    table = harmonise_adapter(make_adapter(interim))
     totals = table.groupby(["year", "level"])["population"].sum().unstack()
     assert (totals.nunique(axis=1) == 1).all()
-    assert list(totals["country"]) == [3000, 3000, 3000]
+    assert list(totals["country"]) == [2500] * len(census.CENSUS_DATES) + [3000, 3000, 3000]
+    census_1951 = table[(table["level"] == "country") & (table["year"] == 1951)]
+    assert census_1951["ref_date"].item() == "1951-11-04"
     merged = table[(table["code"] == "001002") & (table["year"] == 2019)]
     assert merged["population"].item() == 390
 
 
 def test_reconstruction_overlap_compares_2019_on_reference_units(interim):
-    overlap = IstatAdapter(interim).reconstruction_overlap()
+    overlap = make_adapter(interim).reconstruction_overlap()
     assert overlap.to_dict(orient="records") == [
         {"ref_code": "001001", "year": 2019, "reconstruction": 2610, "posas": 2610},
         {"ref_code": "001002", "year": 2019, "reconstruction": 390, "posas": 390},
@@ -110,8 +137,10 @@ def test_reconstruction_overlap_compares_2019_on_reference_units(interim):
 
 
 def test_metadata_lists_sources_and_downloads(interim):
-    metadata = IstatAdapter(interim).metadata()
+    metadata = make_adapter(interim).metadata()
     assert metadata.reference_version == "2026-01-01"
     assert metadata.nuts_version == "2024"
-    assert [d.url for d in metadata.downloads] == ["https://x/Limiti01012026_g.zip"]
+    urls = [d.url for d in metadata.downloads]
+    assert urls == ["https://x/Limiti01012026_g.zip", census.census_url()]
+    assert [b["before"] for b in metadata.breaks] == [2001, 2018]
     assert json.dumps(metadata.sources)  # serialisable for the manifest
