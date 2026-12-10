@@ -17,6 +17,7 @@ from typing import Any
 
 from popmap.adapter import GeographyAdapter
 from popmap.build_crosswalk import build_crosswalk
+from popmap.cartogram.build import build_cartograms
 from popmap.crosswalk import CrosswalkError
 from popmap.europe.adapter import EuropeAdapter, EuropeAdapterError
 from popmap.europe.fetch import POPULATION_URL as EUROPE_POPULATION_URL
@@ -278,11 +279,25 @@ BUILDS: dict[str, Callable[[], None]] = {
 }
 
 
+def run_cartograms(scopes: list[str]) -> int:
+    """Compute the contiguous cartograms of each scope from its published files (ADR 0028)."""
+    for scope in scopes:
+        print(f"== cartograms of {scope}", flush=True)
+        for path in build_cartograms(scope, SITE_DATA_ROOT / scope):
+            print(f"  {path}: {path.stat().st_size:,} bytes")
+    return 0
+
+
 def run_build(scopes: list[str]) -> int:
-    """Build each scope in turn; the first failure stops the run and keeps the last good data."""
+    """Build each scope in turn; the first failure stops the run and keeps the last good data.
+
+    The cartograms come last, from the files just exported, so they always
+    match the populations on the site.
+    """
     for scope in scopes:
         print(f"=== scope {scope}", flush=True)
         BUILDS[scope]()
+        run_cartograms([scope])
     return 0
 
 
@@ -337,6 +352,13 @@ def main(argv: list[str] | None = None) -> int:
         "fetch-census",
         help=f"download the 1951-2001 census series into {CENSUS_DIR}/ (one slow SDMX request)",
     )
+    cartograms = commands.add_parser(
+        "cartograms",
+        help="recompute the contiguous cartograms from site/data/ (no download; about 20 minutes)",
+    )
+    cartograms.add_argument(
+        "--scope", action="append", choices=SCOPES, help="a scope to compute (repeatable)"
+    )
     args = parser.parse_args(argv)
     if args.command == "release-changes":
         return run_release_changes(args.previous)
@@ -344,6 +366,8 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.command == "fetch-census":
             return run_fetch_census()
+        if args.command == "cartograms":
+            return run_cartograms(args.scope or SCOPES)
         if args.command == "build":
             return run_build(args.scope or SCOPES)
         return COMMANDS[args.command][0]()
