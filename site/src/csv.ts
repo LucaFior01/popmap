@@ -1,5 +1,6 @@
 // The CSV download of the table on screen (SPEC section 8.6): one row per
 // unit of the current level, for the current base and comparison years.
+// Units without a figure in one of the years have empty cells.
 
 import { t } from "./i18n";
 import { annualisedRate, index, metricValue, percentChange, relativeIndex } from "./metrics";
@@ -15,9 +16,11 @@ export function tableCsv(
   units: UnitView[],
   state: AppState,
   name: (unit: UnitView) => string,
-  nationalIndex: number,
+  totalIndex: number,
+  time: (year: number) => number,
 ): string {
   const { base: b, comparison: c } = state;
+  const [tb, tc] = [time(b), time(c)];
   const header = [
     t(state.lang, "csv_name"),
     t(state.lang, "csv_code"),
@@ -27,20 +30,24 @@ export function tableCsv(
     "percent_change",
     "index",
     "annualised_rate",
-    "index_relative_to_italy",
+    "index_relative_to_total",
   ];
   const lines = units.map((u) => {
-    const rate = annualisedRate(u.pBase, u.pComparison, b, c);
+    const cells = [quote(name(u)), u.feature.properties.code];
+    if (!u.hasData) {
+      const known = (p: number) => (Number.isFinite(p) ? String(p) : "");
+      return [...cells, known(u.pBase), known(u.pComparison), "", "", "", "", ""].join(",");
+    }
+    const rate = annualisedRate(u.pBase, u.pComparison, tb, tc);
     return [
-      quote(name(u)),
-      u.feature.properties.code,
+      ...cells,
       String(u.pBase),
       String(u.pComparison),
-      String(metricValue("absolute", u.pBase, u.pComparison, b, c)),
+      String(metricValue("absolute", u.pBase, u.pComparison, tb, tc)),
       percentChange(u.pBase, u.pComparison).toFixed(4),
       index(u.pBase, u.pComparison).toFixed(4),
       Number.isFinite(rate) ? rate.toFixed(6) : "",
-      relativeIndex(index(u.pBase, u.pComparison), nationalIndex).toFixed(4),
+      relativeIndex(index(u.pBase, u.pComparison), totalIndex).toFixed(4),
     ].join(",");
   });
   return [header.join(","), ...lines].join("\n") + "\n";

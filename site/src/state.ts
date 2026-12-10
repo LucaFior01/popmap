@@ -2,16 +2,17 @@
 // (SPEC section 8.1), so that any view can be shared as a link.
 
 import type { MetricName } from "./metrics";
+import { SCOPE_CONFIG, SCOPES, type Scope } from "./scope";
 
-export type Level = "region" | "province";
 export type MapType = "choropleth" | "cartogram";
 export type ScaleType = "continuous" | "classed";
 export type Language = "en" | "it";
 
 export interface AppState {
+  scope: Scope;
   base: number;
   comparison: number;
-  level: Level;
+  level: string; // one of the scope's levels: region, province, country, nuts2, nuts3
   map: MapType;
   metric: MetricName;
   relative: boolean;
@@ -19,18 +20,27 @@ export interface AppState {
   lang: Language;
 }
 
-const LEVELS: readonly Level[] = ["region", "province"];
+/** What the state depends on in the data: the scope's years and levels. */
+export interface ScopeOptions {
+  years: number[];
+  levels: string[];
+}
+
 const MAPS: readonly MapType[] = ["choropleth", "cartogram"];
 const METRICS: readonly MetricName[] = ["index", "percent", "absolute", "rate"];
 const SCALES: readonly ScaleType[] = ["continuous", "classed"];
 const LANGUAGES: readonly Language[] = ["en", "it"];
+export const DEFAULT_SCOPE: Scope = "italy"; // links made before scopes existed showed Italy
 
-/** The view shown to someone arriving without a query string. */
-export function defaultState(years: number[], lang: Language): AppState {
+/** The view shown to someone arriving at a scope without a query string. */
+export function defaultState(scope: Scope, options: ScopeOptions, lang: Language): AppState {
+  const { years, levels } = options;
+  const level = SCOPE_CONFIG[scope].defaultLevel;
   return {
-    base: years[0] ?? 2002,
-    comparison: years[years.length - 1] ?? 2002,
-    level: "province",
+    scope,
+    base: years[0] ?? 0,
+    comparison: years[years.length - 1] ?? 0,
+    level: levels.includes(level) ? level : (levels[0] ?? level),
     map: "choropleth",
     metric: "percent",
     relative: false,
@@ -42,6 +52,7 @@ export function defaultState(years: number[], lang: Language): AppState {
 /** The query string for a state, with short, stable parameter names. */
 export function encodeState(state: AppState): string {
   const params = new URLSearchParams({
+    scope: state.scope,
     b: String(state.base),
     t: String(state.comparison),
     level: state.level,
@@ -63,21 +74,45 @@ function year(value: string | null, years: number[], fallback: number): number {
   return years.includes(parsed) ? parsed : fallback;
 }
 
+/** The scope named in a query string, read first because the rest depends on its data. */
+export function decodeScope(query: string): Scope {
+  return pick(new URLSearchParams(query).get("scope"), SCOPES, DEFAULT_SCOPE);
+}
+
 /**
- * Read a state from a query string. Anything missing or invalid (a year with
- * no data, an unknown level) falls back to `defaults`, so an old or edited
- * link still opens a sensible view.
+ * Read a state from a query string, for the scope's years and levels.
+ * Anything missing or invalid (a year with no data, a level of another
+ * scope) falls back to `defaults`, so an old or edited link still opens a
+ * sensible view.
  */
-export function decodeState(query: string, years: number[], defaults: AppState): AppState {
+export function decodeState(query: string, options: ScopeOptions, defaults: AppState): AppState {
   const params = new URLSearchParams(query);
   return {
-    base: year(params.get("b"), years, defaults.base),
-    comparison: year(params.get("t"), years, defaults.comparison),
-    level: pick(params.get("level"), LEVELS, defaults.level),
+    scope: defaults.scope,
+    base: year(params.get("b"), options.years, defaults.base),
+    comparison: year(params.get("t"), options.years, defaults.comparison),
+    level: pick(params.get("level"), options.levels, defaults.level),
     map: pick(params.get("map"), MAPS, defaults.map),
     metric: pick(params.get("metric"), METRICS, defaults.metric),
     relative: params.has("rel") ? params.get("rel") === "1" : defaults.relative,
     scale: pick(params.get("scale"), SCALES, defaults.scale),
     lang: pick(params.get("lang"), LANGUAGES, defaults.lang),
+  };
+}
+
+/**
+ * The state after switching to another scope: the new scope's defaults for
+ * years and level, unless the current ones exist there too; everything
+ * else (map type, measure, language) is kept.
+ */
+export function switchScope(state: AppState, scope: Scope, options: ScopeOptions): AppState {
+  const defaults = defaultState(scope, options, state.lang);
+  const keep = (value: number, fallback: number) => (options.years.includes(value) ? value : fallback);
+  return {
+    ...state,
+    scope,
+    base: keep(state.base, defaults.base),
+    comparison: keep(state.comparison, defaults.comparison),
+    level: options.levels.includes(state.level) ? state.level : defaults.level,
   };
 }

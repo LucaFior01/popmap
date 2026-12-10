@@ -2,7 +2,7 @@
 // change, index, annualised rate, and a warning when the period spans a
 // series break. Values are always written out, so nothing depends on colour.
 
-import type { BreakNote } from "./data";
+import type { BreakNote, PopulationTable } from "./data";
 import { formatMetric } from "./format";
 import { dateLabel, formatInteger, t } from "./i18n";
 import { metricValue, relativeIndex, index, spansBreak } from "./metrics";
@@ -12,9 +12,10 @@ import type { UnitView } from "./view";
 export interface TooltipContext {
   state: AppState;
   name: string;
-  estimateYears: number[];
+  table: PopulationTable;
   breaks: BreakNote[];
-  nationalIndex: number;
+  totalIndex: number;
+  toTotal: string; // "Italy", "the world": what "relative to" compares with
 }
 
 function row(label: string, value: string): HTMLElement {
@@ -27,42 +28,56 @@ function row(label: string, value: string): HTMLElement {
   return line;
 }
 
+function warning(text: string): HTMLElement {
+  const paragraph = document.createElement("p");
+  paragraph.className = "warning";
+  paragraph.textContent = text;
+  return paragraph;
+}
+
 export function tooltipContent(unit: UnitView, context: TooltipContext): HTMLElement[] {
-  const { state, estimateYears } = context;
+  const { state, table } = context;
   const { lang, base, comparison } = state;
   const heading = document.createElement("strong");
   heading.textContent = context.name;
 
+  const population = (year: number, value: number) =>
+    row(
+      t(lang, "population_on", { date: dateLabel(lang, year, table.flags(unit.unitId, year)) }),
+      Number.isFinite(value) ? formatInteger(lang, value) : t(lang, "no_data"),
+    );
   const list = document.createElement("dl");
-  const value = (metric: "absolute" | "percent" | "index" | "rate") =>
-    formatMetric(lang, metric, metricValue(metric, unit.pBase, unit.pComparison, base, comparison));
-  list.append(
-    row(
-      t(lang, "population_on", { date: dateLabel(lang, base, estimateYears.includes(base)) }),
-      formatInteger(lang, unit.pBase),
-    ),
-    row(
-      t(lang, "population_on", { date: dateLabel(lang, comparison, estimateYears.includes(comparison)) }),
-      formatInteger(lang, unit.pComparison),
-    ),
-    row(t(lang, "absolute_change"), value("absolute")),
-    row(t(lang, "percent_change"), value("percent")),
-    row(t(lang, "index"), value("index")),
-    row(t(lang, "rate"), value("rate")),
-  );
-  if (state.relative) {
-    const relative = relativeIndex(index(unit.pBase, unit.pComparison), context.nationalIndex);
-    list.append(row(t(lang, "relative_index"), formatMetric(lang, "index", relative)));
+  list.append(population(base, unit.pBase), population(comparison, unit.pComparison));
+  if (unit.hasData) {
+    const value = (metric: "absolute" | "percent" | "index" | "rate") =>
+      formatMetric(
+        lang,
+        metric,
+        metricValue(metric, unit.pBase, unit.pComparison, table.time(base), table.time(comparison)),
+      );
+    list.append(
+      row(t(lang, "absolute_change"), value("absolute")),
+      row(t(lang, "percent_change"), value("percent")),
+      row(t(lang, "index"), value("index")),
+      row(t(lang, "rate"), value("rate")),
+    );
+    if (state.relative) {
+      const relative = relativeIndex(index(unit.pBase, unit.pComparison), context.totalIndex);
+      list.append(
+        row(t(lang, "relative_index", { to_total: context.toTotal }), formatMetric(lang, "index", relative)),
+      );
+    }
   }
 
   const parts: HTMLElement[] = [heading, list];
   for (const note of context.breaks) {
     if (spansBreak(base, comparison, [note])) {
-      const warning = document.createElement("p");
-      warning.className = "warning";
-      warning.textContent = t(lang, "break_warning", { note: note[lang] });
-      parts.push(warning);
+      parts.push(warning(t(lang, "break_warning", { note: note[lang] })));
     }
+  }
+  const unitBreaks = table.unitBreaks(unit.unitId, Math.min(base, comparison), Math.max(base, comparison));
+  if (unitBreaks.length > 0) {
+    parts.push(warning(t(lang, "unit_break_warning", { years: unitBreaks.join(", ") })));
   }
   return parts;
 }
