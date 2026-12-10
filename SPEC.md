@@ -1,6 +1,6 @@
 # Italian population change map: specification
 
-Version 1.4, 10 December 2026. Written for Claude Code. Read the whole file before writing any code.
+Version 1.5, 10 December 2026. Written for Claude Code. Read the whole file before writing any code.
 
 Changes in 1.1, after the data-source checks recorded in ADRs 0001–0005: population now comes from ISTAT bulk files, with SDMX as a cross-check (section 5.1). Sardinia's reform took effect on 1 January 2026, giving 110 provinces (section 4.2). The reference municipality list comes from SITUAS at a fixed date (section 4.1).
 
@@ -9,6 +9,8 @@ Changes in 1.2: the reconstruction runs to 2019 and is read from the per-municip
 Changes in 1.3: the site has three maps, called scopes: the world by country (UN WPP), Europe by NUTS region (Eurostat) and Italy (ISTAT, unchanged). See section 4.5 and ADRs 0020–0025. Section 10.2 is now built.
 
 Changes in 1.4: the Italy scope reaches back to 1951 with the censuses of 1951–2001, on today's boundaries, dated on census day (section 5.1, ADRs 0014–0015). Section 10.1 is built from 1951; earlier censuses are left out.
+
+Changes in 1.5: the three maps are joined by zoom: zooming into Europe on the world map hands over to the Europe map, and into Italy to the Italy map (section 4.5, ADR 0026).
 
 ## 0. How to work on this repo
 
@@ -99,7 +101,7 @@ Build a municipality crosswalk from ISTAT's records of territorial changes (SITU
 
 ### 4.5 Scopes
 
-A scope is one map with its own reference geography, levels, sources, projection and files (ADR 0020). There are three: `world` (UN WPP countries on Natural Earth shapes, ADR 0021), `europe` (Eurostat NUTS 2024 regions from 2014, ADR 0022) and `italy` (ISTAT, sections 4.1–4.4). Each scope is one adapter. The pipeline writes each scope to `site/data/<scope>/` in the shared compact format (ADR 0024), and the site picks the scope from the URL (`scope=`, default `italy`, so old links still open Italy). Units are never mixed across scopes: Italy appears in all three, each time from its own source, and the about panel says which. Each scope uses an equal-area projection (ADR 0023), and its colour scale ignores a handful of extreme units (ADR 0025).
+A scope is one map with its own reference geography, levels, sources, projection and files (ADR 0020). There are three: `world` (UN WPP countries on Natural Earth shapes, ADR 0021), `europe` (Eurostat NUTS 2024 regions from 2014, ADR 0022) and `italy` (ISTAT, sections 4.1–4.4). Each scope is one adapter. The pipeline writes each scope to `site/data/<scope>/` in the shared compact format (ADR 0024), and the site picks the scope from the URL (`scope=`, default `italy`, so old links still open Italy). Every map can be zoomed and panned, and zooming hands over between them at the same place and scale (ADR 0026). Units are never mixed across scopes: Italy appears in all three, each time from its own source, and the about panel says which. Each scope uses an equal-area projection (ADR 0023), and its colour scale ignores a handful of extreme units (ADR 0025).
 
 ## 5. Data sources
 
@@ -169,6 +171,7 @@ Scheduled run: GitHub Actions, monthly. A new release is a new yearly bulk file 
 
 ### 8.1 Controls
 
+- Zoom and pan: mouse wheel, pinch with two fingers, dragging, and +, − and "full map" buttons. Zooming hands over between the World, Europe and Italy maps (ADR 0026).
 - Base year: slider plus input box.
 - Comparison year: slider plus input box. This is the one the user drags to watch the map change.
 - Play button that animates the comparison year from the base year to the latest year.
