@@ -112,6 +112,39 @@ def test_parent_has_no_figure_when_a_child_is_missing():
     assert list(table.loc[table["level"] == "municipality", "year"]) == [2020, 2021, 2020]
 
 
+def test_unit_created_later_is_zero_before_it_existed_not_missing():
+    # D was carved out of C in 2021, so nothing maps onto it in 2020: its people
+    # were counted in C. It must show 0 in 2020, and P must keep its 2020 figure.
+    crosswalk = pd.concat(
+        [
+            CROSSWALK,
+            pd.DataFrame(
+                {
+                    "source_code": ["D"],
+                    "valid_from": ["2021-01-01"],
+                    "valid_to": [None],
+                    "ref_code": ["D"],
+                    "weight": [1.0],
+                    "method": ["identity"],
+                }
+            ),
+        ],
+        ignore_index=True,
+    )
+    units = pd.concat([UNITS, UNITS.iloc[[1]].assign(code="D", name="D")], ignore_index=True)
+    later = pd.concat(
+        [observations(), observations().iloc[[4]].assign(source_code="D", population=3)],
+        ignore_index=True,
+    )
+    reference = to_reference(later, crosswalk)
+    values = reference.set_index(["ref_code", "ref_date"])["population"].to_dict()
+    assert values[("D", "2020-01-01")] == 0
+    assert values[("D", "2021-01-01")] == 3
+    table = aggregate(reference, units, "istat", "2026-01-01", LEVELS)
+    province = table[table["level"] == "province"].set_index("year")["population"]
+    assert province.to_dict() == {2020: 160, 2021: 163}
+
+
 def test_join_flags_merges_sorts_and_refuses_unknown_flags():
     assert join_flags(["estimate", "", "break;estimate"]) == "break;estimate"
     assert join_flags([]) == ""
