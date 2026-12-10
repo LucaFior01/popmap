@@ -1,0 +1,191 @@
+{
+  "generated": "2026-12-10T19:35:19+00:00",
+  "scope": "italy",
+  "reference_geography": {
+    "scheme": "istat",
+    "version": "2026-01-01",
+    "levels": [
+      "region",
+      "province"
+    ],
+    "nuts_version": "2024"
+  },
+  "population_concept": "Resident population on 1 January",
+  "date_convention": "1 January of each year",
+  "years": {
+    "first": 2002,
+    "last": 2026,
+    "estimate": [
+      2026
+    ],
+    "projection": []
+  },
+  "breaks": [
+    {
+      "before": 2018,
+      "after": 2019,
+      "en": "From 2019 figures come from the permanent census; up to 2018 from ISTAT's intercensal reconstruction.",
+      "it": "Dal 2019 i dati provengono dal censimento permanente; fino al 2018 dalla ricostruzione intercensuaria dell'ISTAT."
+    }
+  ],
+  "sources": [
+    {
+      "name": "ISTAT POSAS",
+      "url": "https://demo.istat.it/app/?i=POS",
+      "licence": "CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), source: ISTAT"
+    },
+    {
+      "name": "ISTAT reconstruction 2002-2019",
+      "url": "https://demo.istat.it/app/?i=RIC",
+      "licence": "CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), source: ISTAT"
+    },
+    {
+      "name": "ISTAT boundaries",
+      "url": "https://www.istat.it/notizia/confini-delle-unita-amministrative-a-fini-statistici-al-1-gennaio-2018-2/",
+      "licence": "CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), source: ISTAT"
+    },
+    {
+      "name": "ISTAT SITUAS",
+      "url": "https://situas-servizi.istat.it/publish/reportspooljson",
+      "licence": "CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), source: ISTAT"
+    },
+    {
+      "name": "ISTAT Sardinian codes",
+      "url": "https://www.istat.it/classificazione/codici-dei-comuni-delle-province-e-delle-regioni/",
+      "licence": "CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), source: ISTAT"
+    },
+    {
+      "name": "Eurostat demo_r_pjanaggr3 (validation only)",
+      "url": "https://ec.europa.eu/eurostat/databrowser/view/demo_r_pjanaggr3/default/table",
+      "licence": "Reuse authorised with acknowledgement of the source, Commission Decision 2011/833/EU (https://ec.europa.eu/eurostat/web/main/help/copyright-notice)"
+    }
+  ],
+  "not_shown": [],
+  "validation": {
+    "passed": true,
+    "checks": [
+      {
+        "name": "hierarchy",
+        "summary": "0 unit-years where children do not add up, over 25 years"
+      },
+      {
+        "name": "reconstruction_overlap",
+        "summary": "0 of 7896 municipalities differ in [2019]"
+      },
+      {
+        "name": "nuts_nesting",
+        "summary": "0 of 102 provinces outside Sardinia are not one NUTS 3 region"
+      },
+      {
+        "name": "eurostat_provinces",
+        "summary": "0 of 2448 province-years outside Sardinia differ from Eurostat by more than 0.1% (2002-2025), after 20 transfer adjustments (ADR 0010)"
+      },
+      {
+        "name": "eurostat_sardinia",
+        "summary": "Sardinia against ['ITG2D', 'ITG2E', 'ITG2F', 'ITG2G', 'ITG2H']: 0 of 24 years differ by more than 0.1%; its 8 provinces are excluded from the province check"
+      }
+    ],
+    "eurostat_updated": "2026-11-19T23:00:00+0100",
+    "eurostat_years": "2002-2025"
+  },
+  "artefacts": {
+    "population.json": {
+      "bytes": 34966,
+      "sha256": "6a278db7724b6bd169a54e599c1aa8ea2125bc2739ebb99865ef899c4da9f473"
+    },
+    "region.topo.json": {
+      "bytes": 76390,
+      "sha256": "8b6b819ef31ede11f849a1447d8523e62a4ef1cb0d2be48b2bfc763ea98524f3"
+    },
+    "province.topo.json": {
+      "bytes": 146853,
+      "sha256": "06c74e449113b44bf66c9431dae5bb84ea248ccf01e86753a80ef4a669bfb1e4"
+    }
+  },
+  "downloads": [
+    {
+      "url": "https://demo.istat.it/data/posas/POSAS_2019_it_Comuni.zip",
+      "retrieved_at": "2026-12-10T19:22:39+00:00",
+      "size_bytes": 8533757,
+      "sha256": "26596594e189c5f9ac77d18f8fb0eba44f86adff667ad87e18ec030ed4e8b5d8"
+    },
+    {
+      "url": "https://demo.istat.it/data/posas/POSAS_2020_it_Comuni.zip",
+      "retrieved_at": "2026-12-10T19:23:11+00:00",
+      "size_bytes": 8508839,
+      "sha256": "12fbcbff9caadc8435f7554421639a79bb853da0bfa77f7ad3c8c847c90330e5"
+    },
+    {
+      "url": "https://demo.istat.it/data/posas/POSAS_2021_it_Comuni.zip",
+      "retrieved_at": "2026-12-10T19:23:43+00:00",
+      "size_bytes": 8484828,
+      "sha256": "c0f9fe4c8cf25bb0b3bfee6e31947f0238f2256642a3dab262250c4a9f9111cf"
+    },
+    {
+      "url": "https://demo.istat.it/data/posas/POSAS_2022_it_Comuni.zip",
+      "retrieved_at": "2026-12-10T19:24:16+00:00",
+      "size_bytes": 8494380,
+      "sha256": "f170818902a1e653b920f4b8874e81f6ff72b0eebd80dae6e6ec9dd9c8805207"
+    },
+    {
+      "url": "https://demo.istat.it/data/posas/POSAS_2023_it_Comuni.zip",
+      "retrieved_at": "2026-12-10T19:24:48+00:00",
+      "size_bytes": 8508089,
+      "sha256": "b688e6e3147b1d0912e08aae6be10ad9a25efc05cd49377c7885096b117a4f69"
+    },
+    {
+      "url": "https://demo.istat.it/data/posas/POSAS_2024_it_Comuni.zip",
+      "retrieved_at": "2026-12-10T19:25:20+00:00",
+      "size_bytes": 8517397,
+      "sha256": "67ee1f4c9b8ad8db57f671e75d0e78c5fccd7e447c97e22835c4f03ada28a6b0"
+    },
+    {
+      "url": "https://demo.istat.it/data/posas/POSAS_2025_it_Comuni.zip",
+      "retrieved_at": "2026-12-10T19:25:53+00:00",
+      "size_bytes": 8522158,
+      "sha256": "5f549156a3057ca7d4be6dc49cf0e861807ec66e15fda1f9a41fc5aa7271b700"
+    },
+    {
+      "url": "https://demo.istat.it/data/posas/POSAS_2026_it_Comuni.zip",
+      "retrieved_at": "2026-12-10T19:26:17+00:00",
+      "size_bytes": 4579670,
+      "sha256": "910639e5f7b1bb8256637eee824655ba76fb8459670c9559fea1ac0922667eac"
+    },
+    {
+      "url": "https://demo.istat.it/data/ricostruzione/PopolazioneEta-SingolaArea-Comuni.zip",
+      "retrieved_at": "2026-12-10T19:29:27+00:00",
+      "size_bytes": 88245732,
+      "sha256": "19ad2bb6345728035574ee3ad11e48462d4ece3fcec0e88e8a8d944cc0bf801b"
+    },
+    {
+      "url": "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/demo_r_pjanaggr3?format=JSON&lang=EN&sex=T&age=TOTAL&geoLevel=nuts3",
+      "retrieved_at": "2026-12-10T19:35:10+00:00",
+      "size_bytes": 700257,
+      "sha256": "dd9148699923c00df1191f4740abe263c99f9e72e0a4af041cabb05065d9dfa6"
+    },
+    {
+      "url": "https://situas-servizi.istat.it/publish/reportspooljson?pfun=129&pdata=01%2F01%2F2026",
+      "retrieved_at": "2026-12-10T19:33:02+00:00",
+      "size_bytes": 1777217,
+      "sha256": "b243f461c901c6cf17902d7b6d71c05619bfd163198b97570756a54361cfbfdd"
+    },
+    {
+      "url": "https://situas-servizi.istat.it/publish/reportspooljson?pfun=61&pdata=01%2F01%2F2026",
+      "retrieved_at": "2026-12-10T19:33:21+00:00",
+      "size_bytes": 3407835,
+      "sha256": "196bfe5860b7d947339a51f41e192e0cfe6d9401b216178a291789816eedacf2"
+    },
+    {
+      "url": "https://www.istat.it/storage/cartografia/confini_amministrativi/generalizzati/2026/Limiti01012026_g.zip",
+      "retrieved_at": "2026-12-10T19:32:56+00:00",
+      "size_bytes": 10450609,
+      "sha256": "b011a590656c3a3ebc297fba80726a376aa843b6f164641cf6a4a990021a81d6"
+    },
+    {
+      "url": "https://www.istat.it/wp-content/uploads/2024/09/Codici-statistici-e-denominazioni-delle-unita-amministrative-della-Sardegna.zip",
+      "retrieved_at": "2026-12-10T19:33:43+00:00",
+      "size_bytes": 31795,
+      "sha256": "6fb4b421a165c26ebc855d2793ef95ae1e65eceb9ea067aa51a4c3f613e503ca"
+    }
+  ]
+}

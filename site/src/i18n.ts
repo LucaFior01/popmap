@@ -4,7 +4,8 @@
 import en from "../i18n/en.json";
 import it from "../i18n/it.json";
 import regionNamesEn from "../i18n/region-names.en.json";
-import type { Language, Level } from "./state";
+import type { UnitProperties } from "./data";
+import type { Language } from "./state";
 
 export type StringKey = keyof typeof en;
 
@@ -53,20 +54,31 @@ export function formatPercent(lang: Language, value: number, digits = 2): string
   }).format(value);
 }
 
-/** "1 January 2026" or "1° gennaio 2026", with "(estimate)" for a provisional year. */
-export function dateLabel(lang: Language, year: number, isEstimate = false): string {
+/**
+ * "1 January 2026" or "1° gennaio 2026", followed by "(estimate)" or
+ * "(projection)" when the figure carries that flag. `refDate`, the
+ * observation's exact date, is accepted for observations not on 1 January
+ * (census history); every observation so far is on 1 January.
+ */
+export function dateLabel(lang: Language, year: number, flags: string[] = [], refDate?: string): string {
+  void refDate;
   const date = t(lang, "date", { year });
-  return isEstimate ? `${date} (${t(lang, "estimate")})` : date;
+  const notes = (["estimate", "projection"] as const).filter((flag) => flags.includes(flag));
+  return notes.length > 0 ? `${date} (${notes.map((flag) => t(lang, flag)).join(", ")})` : date;
 }
 
 const REGION_NAMES_EN: Record<string, string> = regionNamesEn;
 
 /**
- * A unit's name in the interface language. Names are ISTAT's official ones,
- * with their bilingual forms (Bolzano/Bozen). In English, regions with a
- * common English name use it (Lombardy, Tuscany).
+ * A unit's name in the interface language: its own name in that language
+ * where the pipeline exported one (`name_en`, `name_it`), otherwise its
+ * official name. Italian names are ISTAT's, with their bilingual forms
+ * (Bolzano/Bozen); in English, Italian regions with a common English name
+ * use it (Lombardy, Tuscany).
  */
-export function unitName(lang: Language, level: Level, code: string, official: string): string {
-  if (lang === "en" && level === "region") return REGION_NAMES_EN[code] ?? official;
-  return official;
+export function unitName(lang: Language, level: string, unit: UnitProperties): string {
+  const own = lang === "en" ? unit.name_en : unit.name_it;
+  if (own) return own;
+  if (lang === "en" && level === "region") return REGION_NAMES_EN[unit.code] ?? unit.name;
+  return unit.name;
 }

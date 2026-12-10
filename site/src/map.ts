@@ -5,17 +5,18 @@
 // colour and, in the cartogram, its SVG transform (a scale about its
 // centroid). The browser redraws those cheaply, which keeps dragging smooth.
 
-import { geoPath, geoTransverseMercator, type GeoProjection } from "d3-geo";
+import { geoPath, type GeoProjection } from "d3-geo";
 import { select, type Selection } from "d3-selection";
 import "d3-transition"; // adds .transition() to selections
 import { drawingOrder, scaleTransform, type Point } from "./cartogram";
 import { NO_DATA } from "./colour";
 import type { UnitFeature } from "./data";
+import { SCOPE_CONFIG, type Scope } from "./scope";
 import type { MapType } from "./state";
 import type { MapView } from "./view";
 
 const WIDTH = 600;
-const HEIGHT = 720;
+const HEIGHTS: Record<Scope, number> = { italy: 720, europe: 600, world: 340 };
 const PADDING = 12;
 
 export interface MapCallbacks {
@@ -23,19 +24,17 @@ export interface MapCallbacks {
   onLeave: () => void;
 }
 
-/**
- * Transverse Mercator centred on 12.5° E, close to the UTM zone 32N the
- * pipeline measures areas in, so shapes on screen look like ISTAT's.
- */
-function projectionFor(features: UnitFeature[]): GeoProjection {
-  return geoTransverseMercator()
-    .rotate([-12.5, -42])
+/** The scope's projection (ADR 0023), fitted to the drawing area. */
+function projectionFor(scope: Scope, features: UnitFeature[], height: number): GeoProjection {
+  const config = SCOPE_CONFIG[scope];
+  return config
+    .projection()
     .fitExtent(
       [
         [PADDING, PADDING],
-        [WIDTH - PADDING, HEIGHT - PADDING],
+        [WIDTH - PADDING, height - PADDING],
       ],
-      { type: "FeatureCollection", features },
+      config.frame ?? { type: "FeatureCollection", features },
     );
 }
 
@@ -45,6 +44,7 @@ export class MapCanvas {
   private readonly shapes: Selection<SVGGElement, unknown, null, undefined>;
   private centres = new Map<string, Point>();
   private level = "";
+  private height = HEIGHTS.italy;
 
   constructor(
     container: HTMLElement,
@@ -52,18 +52,25 @@ export class MapCanvas {
   ) {
     this.svg = select(container)
       .append("svg")
-      .attr("viewBox", `0 0 ${WIDTH} ${HEIGHT}`)
+      .attr("viewBox", `0 0 ${WIDTH} ${this.height}`)
       .attr("class", "map")
       .attr("role", "img");
     this.ghosts = this.svg.append("g").attr("class", "ghosts");
     this.shapes = this.svg.append("g").attr("class", "shapes");
   }
 
-  /** Project a level's outlines. Called when the level changes, not on every slider move. */
-  setLevel(level: string, features: UnitFeature[], label: string): void {
-    if (level === this.level) return;
-    this.level = level;
-    const projection = projectionFor(features);
+  /**
+   * Project a level's outlines. Called when the scope or level changes, not
+   * on every slider move. The drawing area's shape follows the scope: Italy
+   * is tall, the world is wide.
+   */
+  setLevel(scope: Scope, level: string, features: UnitFeature[], label: string): void {
+    const key = `${scope}:${level}`;
+    if (key === this.level) return;
+    this.level = key;
+    this.height = HEIGHTS[scope];
+    this.svg.attr("viewBox", `0 0 ${WIDTH} ${this.height}`);
+    const projection = projectionFor(scope, features, this.height);
     const path = geoPath(projection);
     this.centres = new Map(
       features.map((f) => {
