@@ -79,5 +79,8 @@ def test_build_runs_only_the_scopes_asked_for(monkeypatch):
     ran = []
     monkeypatch.setitem(cli.BUILDS, "world", lambda: ran.append("world"))
     monkeypatch.setitem(cli.BUILDS, "europe", lambda: ran.append("europe"))
+    monkeypatch.setattr(
+        cli, "build_cartograms", lambda scope, folder: ran.append(f"{scope} cartograms") or []
+    )
     assert cli.main(["build", "--scope", "world"]) == 0
-    assert ran == ["world"]
+    assert ran == ["world", "world cartograms"]
