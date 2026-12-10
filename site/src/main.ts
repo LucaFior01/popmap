@@ -8,7 +8,7 @@ import { loadScope, type SiteData } from "./data";
 import { METRIC_LABEL } from "./format";
 import { dateLabel, t, unitName, type StringKey } from "./i18n";
 import { renderLegend } from "./legend";
-import { MapCanvas } from "./map";
+import { MapCanvas, frameFor, projectionFor } from "./map";
 import { spansBreak, type MetricName } from "./metrics";
 import type { Scope } from "./scope";
 import {
@@ -25,10 +25,13 @@ import {
 } from "./state";
 import { placeTooltip, tooltipContent } from "./tooltip";
 import { deviationForBase, mapView, type MapView, type UnitView } from "./view";
+import { FULL_VIEW, centreOf, handover, matchView, middle, type View } from "./zoom";
 
 const DRAG_MS = 150; // transition while a slider is dragged: short, so it follows the hand
 const CHANGE_MS = 500; // transition for other changes
 const PLAY_STEP_MS = 700; // one year per step when playing
+const ZOOM_TO_MS = 700; // the zoom towards another map, when it is picked with the control
+const FADE_MS = 250; // the fade that covers the change of map at a hand-over
 
 function byId<T extends HTMLElement>(id: string): T {
   const node = document.getElementById(id);
@@ -77,6 +80,12 @@ function start(first: SiteData): void {
   let deviationKey = "";
   let deviation = 1;
   let playing: number | null = null;
+  // Set when a change of map moved the chosen years; cleared when the user picks years.
+  let yearsMoved = false;
+  // True while the page changes map, so zoom events in between are ignored.
+  let switching = false;
+  // Every scope loaded so far, so zooming can check a neighbour without waiting.
+  const loaded = new Map<Scope, SiteData>([[data.scope, data]]);
 
   const canvas = new MapCanvas(mapContainer, {
     onEnter: (unitId, event) => {
@@ -87,6 +96,7 @@ function start(first: SiteData): void {
       hovered = null;
       tooltip.hidden = true;
     },
+    onZoom: (zoomed) => considerHandover(zoomed),
   });
 
   // The sliders move through the scope's list of years by position, so a
@@ -162,6 +172,10 @@ function start(first: SiteData): void {
     }
     if (state.metric === "rate" && base === comparison) lines.push(t(lang, "rate_same_year"));
     if (current.units.some((u) => !u.hasData)) lines.push(t(lang, "no_data_note"));
+    if (yearsMoved) {
+      const list = years();
+      lines.push(t(lang, "years_moved", { first: list[0] ?? "", last: list[list.length - 1] ?? "" }));
+    }
     return lines;
   }
 
@@ -191,7 +205,6 @@ function start(first: SiteData): void {
 
     const features = data.units[state.level] ?? [];
     const levelLabel = t(lang, `level_${state.level}` as StringKey);
-    mapContainer.classList.toggle("wide", scope === "world");
     canvas.setLevel(scope, state.level, features, levelLabel);
     const key = [scope, state.base, state.level, state.metric, state.relative].join("|");
     if (key !== deviationKey) {
@@ -235,6 +248,7 @@ function start(first: SiteData): void {
   }
 
   function update(change: Partial<AppState>, duration = CHANGE_MS): void {
+    if ("base" in change || "comparison" in change) yearsMoved = false;
     state = { ...state, ...change };
     render(duration);
   }
@@ -257,15 +271,78 @@ function start(first: SiteData): void {
     return years().reduce((best, year) => (Math.abs(year - typed) < Math.abs(best - typed) ? year : best));
   }
 
-  async function changeScope(scope: Scope): Promise<void> {
-    if (scope === state.scope) return;
-    stopPlaying();
-    data = await loadScope(scope);
-    state = switchScope(state, scope, optionsOf(data));
-    hovered = null;
-    tooltip.hidden = true;
-    configureForScope();
-    render(0);
+  /** Load a scope once, and remember it for the zoom checks. */
+  async function scopeData(scope: Scope): Promise<SiteData> {
+    const found = loaded.get(scope) ?? (await loadScope(scope));
+    loaded.set(scope, found);
+    return found;
+  }
+
+  /** The state and projection a scope would open with, if it is loaded. */
+  function opening(scope: Scope, target: SiteData): { next: AppState; projection: ReturnType<typeof projectionFor> } {
+    const next = switchScope(state, scope, optionsOf(target));
+    return { next, projection: projectionFor(scope, target.units[next.level] ?? []) };
+  }
+
+  /**
+   * Show another scope's map (ADR 0026). Picked with the control, the
+   * current map first zooms towards the new one, which then opens at full
+   * size, so the change looks like one movement. Reached by zooming
+   * (`zoomed` is the current map's view), the new map opens showing the
+   * same place at the same scale.
+   */
+  async function changeScope(scope: Scope, zoomed?: View): Promise<void> {
+    if (scope === state.scope || switching) return;
+    switching = true;
+    try {
+      stopPlaying();
+      const target = await scopeData(scope);
+      const { next, projection } = opening(scope, target);
+      const from = canvas.drawnWith;
+      let view: View | undefined;
+      if (zoomed !== undefined && from !== null) {
+        view = matchView(from, zoomed, projection, middle(canvas.frame)) ?? FULL_VIEW;
+      } else if (from !== null) {
+        const towards = matchView(projection, FULL_VIEW, from, middle(frameFor(scope)));
+        if (towards !== null) await canvas.setView(towards, ZOOM_TO_MS);
+      }
+      yearsMoved = next.base !== state.base || next.comparison !== state.comparison;
+      data = target;
+      state = next;
+      hovered = null;
+      tooltip.hidden = true;
+      configureForScope();
+      render(0);
+      if (view !== undefined) await canvas.setView(view);
+      canvas.fadeIn(FADE_MS);
+    } finally {
+      switching = false;
+    }
+  }
+
+  /** After the user zooms: hand over to a wider or more detailed map if it is time. */
+  function considerHandover(zoomed: View): void {
+    const from = canvas.drawnWith;
+    if (switching || from === null) return;
+    const views = new Map<Scope, View | null>();
+    const viewIn = (scope: Scope): View | null => {
+      if (!views.has(scope)) {
+        const target = loaded.get(scope);
+        if (target === undefined) {
+          // Not loaded yet: start loading, and check again on the next zoom step.
+          scopeData(scope).catch(() => undefined);
+          views.set(scope, null);
+        } else {
+          const { projection } = opening(scope, target);
+          views.set(scope, matchView(from, zoomed, projection, middle(canvas.frame)));
+        }
+      }
+      return views.get(scope) ?? null;
+    };
+    const centre = centreOf(from, zoomed, canvas.frame);
+    const target = handover(state.scope, zoomed, centre, (child) => viewIn(child)?.k ?? null);
+    if (target === null) return;
+    changeScope(target, zoomed).catch(showLoadError);
   }
 
   baseRange.addEventListener("input", () => update({ base: yearAt(baseRange, state.base) }, DRAG_MS));
@@ -319,6 +396,12 @@ function start(first: SiteData): void {
       update({ comparison: next }, PLAY_STEP_MS - 100);
     }, PLAY_STEP_MS);
     syncControls();
+  });
+
+  byId("zoom-in").addEventListener("click", () => canvas.zoomBy(2));
+  byId("zoom-out").addEventListener("click", () => canvas.zoomBy(0.5));
+  byId("zoom-reset").addEventListener("click", () => {
+    canvas.setView(FULL_VIEW, CHANGE_MS).catch(() => undefined);
   });
 
   const about = byId<HTMLDialogElement>("about");
