@@ -28,11 +28,12 @@ Years between censuses:
 
 - **Dates: B.** `metrics.py` and `metrics.ts` gain `decimal_year`; `annualised_rate` takes the two times in years. With figures on 1 January the result is unchanged. Shared test cases include a census-to-yearly case (1951-11-04 to 2002-01-01).
 - **No interpolation; the slider snaps** to the observation list. Mad agreed to 10-year steps (10 December 2026).
-- **A break between 2001 and 2002**, so any comparison that spans it shows the warning: "Up to 2001 figures are census counts on census day; from 2002 they are ISTAT's estimates for 1 January." The two sources agree closely at the join (the 2001 census and 1 January 2002 differ by 2,474 people nationally), and validation checks the join for every province.
+- **A break between 2001 and 2002**, so any comparison that spans it shows the warning: "Up to 2001 figures are census counts on census day; from 2002 they are ISTAT's estimates for 1 January." The two sources agree closely at the join: 2,474 people apart nationally, and on the run of 10 December 2026 every province within 0.35% (Prato +0.35%, Oristano −0.23%).
+- **A validation check, `census_join`**: every province's 1 January 2002 must be within **1%** of its 2001 census. Two and a half months of change is far below that, so a failure means the census table landed on the wrong municipalities, not a real change.
 - Series breaks are keyed by year label (`before`, `after`); the year label is unique within a scope (ADR 0024), so this is unambiguous.
 
 ## Consequences
 
 - The play button steps 10 years at a time before 2001 and one year at a time after, so the animation speeds up through history. A constant time per frame is the simplest choice; time-proportional playback can come later if it reads badly.
-- The cartogram over 50–75 years: some provinces more than double (Roma, Milano, Torino in the 1950s and 60s) and some southern and Alpine ones shrink by a third or more. Non-contiguous overlaps get larger. Re-evaluate once the history is on the live site (SPEC section 10.1).
+- The cartogram over 75 years: from 1951 to 2026 Prato grows 2.3 times, Monza e Brianza 2.2, Latina and Roma 2.0, while Enna and Rovigo fall to 62–63% and Isernia to 67%. Non-contiguous overlaps get larger around Florence, Milan and Rome. Re-evaluate once the history is on the live site (SPEC section 10.1).
 - The front end must pass `decimal_year(ref_date)` of the base and comparison observations to the rate, and the year labels to `spansBreak`.

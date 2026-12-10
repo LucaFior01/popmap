@@ -6,6 +6,9 @@ Checks on the real data, each reported with its details:
   to Italy (SPEC section 9).
 - `reconstruction_overlap`: where the reconstruction and POSAS both have a
   year (2019), they are equal for every reference municipality (SPEC 5.1).
+- `census_join`: every province's 1 January 2002 is within 1% of its 2001
+  census, 2.5 months earlier (ADR 0015). A bigger gap would mean the census
+  table landed on the wrong municipalities.
 - `nuts_nesting`: outside Sardinia, every province is one NUTS 3 region of
   its own (ADR 0003), so the Eurostat comparison is like for like.
 - `eurostat_provinces`: every province outside Sardinia against its NUTS 3
@@ -41,6 +44,8 @@ from popmap.manifest import downloads_to_json
 from popmap.raw_cache import store, utc_now_iso
 
 EUROSTAT_TOLERANCE = 0.001  # 0.1% per unit and year, ADR 0003
+CENSUS_JOIN_TOLERANCE = 0.01  # 1% between the 2001 census and 1 January 2002, ADR 0015
+LAST_CENSUS_YEAR, FIRST_YEARLY_YEAR = 2001, 2002
 FIRST_EUROSTAT_YEAR = 2002  # complete for Italy from 2002 (ADR 0003)
 SARDINIA = "20"  # ISTAT region code
 REPORT = "validation_report.json"  # the name the export step reads (export.REPORT)
@@ -119,6 +124,33 @@ def check_overlap(overlap: pd.DataFrame) -> CheckResult:
         wrong.empty,
         f"{len(wrong)} of {len(overlap)} municipalities differ in {years}",
         json_records(wrong.head(50)),
+    )
+
+
+def check_census_join(table: pd.DataFrame) -> CheckResult:
+    """Each province's 1 January 2002 is close to its 2001 census (2.5 months apart)."""
+    provinces = table[table["level"] == "province"]
+    wide = provinces.pivot(index="code", columns="year", values="population")
+    if not {LAST_CENSUS_YEAR, FIRST_YEARLY_YEAR} <= set(wide.columns):
+        # Only small test tables lack one of the two years; the real data has both.
+        return CheckResult("census_join", True, "not applicable: no 2001 and 2002 to compare")
+    change = wide[FIRST_YEARLY_YEAR] / wide[LAST_CENSUS_YEAR] - 1
+    wrong = change[change.abs() > CENSUS_JOIN_TOLERANCE]
+    details = [
+        {
+            "code": code,
+            "census_2001": int(wide.loc[code, LAST_CENSUS_YEAR]),
+            "january_2002": int(wide.loc[code, FIRST_YEARLY_YEAR]),
+        }
+        for code in wrong.index
+    ]
+    return CheckResult(
+        "census_join",
+        not details,
+        f"{len(details)} of {len(change)} provinces change by more than "
+        f"{CENSUS_JOIN_TOLERANCE:.0%} from the 2001 census to 1 January 2002 "
+        f"(largest {change.abs().max():.2%})",
+        details,
     )
 
 
@@ -311,6 +343,7 @@ def validate(
         checks=[
             check_hierarchy(table, units),
             check_overlap(adapter.reconstruction_overlap()),
+            check_census_join(table),
             check_nuts_nesting(units),
             check_eurostat_provinces(table, units, values, years),
             check_eurostat_sardinia(table, units, values, years),
