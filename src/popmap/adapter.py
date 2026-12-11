@@ -12,7 +12,7 @@ Codes are strings; populations are int64; dates are ISO strings.
 
 from collections.abc import Iterable
 from dataclasses import dataclass, field
-from typing import Protocol
+from typing import Protocol, runtime_checkable
 
 import geopandas as gpd
 import pandas as pd
@@ -106,6 +106,25 @@ class GeographyAdapter(Protocol):
 
     def metadata(self) -> SourceMetadata:
         """Source URLs, licences, release files, population concept and date convention."""
+        ...
+
+
+@runtime_checkable
+class CorrectionsSource(Protocol):
+    """An adapter whose source says how much of each period's change was corrections (ADR 0036).
+
+    Optional: only ISTAT has it. A correction is people added or removed
+    when a census count or a registry clean-up was applied, rather than
+    born, dead or moved.
+    """
+
+    def corrections(self) -> pd.DataFrame:
+        """Corrections by source unit (`OBSERVATION_COLUMNS`), in `population`.
+
+        Each row is dated on the observation that ends the period in which
+        the correction was made: the corrections of 2020 are dated 1 January
+        2021, so the change from the observation before to that one includes them.
+        """
         ...
 
 

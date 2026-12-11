@@ -14,6 +14,7 @@ from shapely.geometry import box
 
 from popmap.export import (
     ExportError,
+    add_corrections,
     check_topojson,
     export,
     find_mapshaper,
@@ -84,6 +85,25 @@ def test_population_file_writes_gaps_as_null_and_unit_flags_by_position():
         {"id": "nuts:2024:nuts3:B", "level": "nuts3", "values": [None, 7],
          "flags": {"1": ["estimate"]}},
     ]  # fmt: skip
+
+
+def test_corrections_are_written_cumulated_at_each_observation():
+    table = harmonised(
+        [("istat:v:province:201", "province", year, 100, "") for year in (2019, 2020, 2021, 2022)]
+        + [("istat:v:province:202", "province", year, 50, "") for year in (2019, 2020, 2021, 2022)]
+    )
+    content = population_file(table, ["province"], {})
+    corrections = harmonised(
+        [
+            ("istat:v:province:201", "province", 2020, -3, ""),
+            ("istat:v:province:201", "province", 2022, 2, ""),
+            ("istat:v:province:202", "province", 2020, 0, ""),
+        ]
+    )
+    add_corrections(content, corrections)
+    by_id = {unit["id"]: unit for unit in content["units"]}
+    assert by_id["istat:v:province:201"]["corrections"] == [0, -3, -3, -1]
+    assert "corrections" not in by_id["istat:v:province:202"]  # all zero: left out
 
 
 def test_centroid_is_computed_in_utm_and_exported_in_degrees():

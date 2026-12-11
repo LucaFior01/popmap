@@ -4,7 +4,10 @@ Writes to the scope's folder, `site/data/<scope>/`:
 
 - `population.json`, format 2 (ADR 0024): the list of observations (dates,
   concept, flags), and for every unit on the map one array of populations
-  aligned with that list, `null` where there is no figure.
+  aligned with that list, `null` where there is no figure. Where the source
+  reports census and registry corrections (ISTAT, ADR 0036), a unit also
+  gets `corrections`: the corrections made since the first observation, at
+  each observation, so those of any period are one subtraction.
 - `<level>.topo.json` for each map level: the shapes, simplified with
   mapshaper so neighbours keep sharing borders. Each shape carries its
   `unit_id`, `code`, names and its area centroid, computed in the adapter's
@@ -32,6 +35,7 @@ import geopandas as gpd
 import pandas as pd
 
 from popmap.adapter import GeographyAdapter, split_flags
+from popmap.corrections import CORRECTIONS_TABLE
 from popmap.harmonise import HARMONISED_TABLE
 from popmap.manifest import downloads_to_json
 from popmap.raw_cache import DownloadRecord, utc_now_iso
@@ -121,6 +125,23 @@ def unit_entry(
     if flags:
         unit["flags"] = flags
     return unit
+
+
+def add_corrections(population: dict[str, Any], corrections: pd.DataFrame) -> None:
+    """Give each unit of `population` its cumulative corrections at every observation (ADR 0036).
+
+    `corrections[i]` is the sum of the unit's corrections dated on or before
+    observation i. Units whose corrections are all zero get no array.
+    """
+    dates = [o["ref_date"] for o in population["observations"]]
+    by_unit = corrections.groupby("unit_id")
+    for unit in population["units"]:
+        if unit["id"] not in by_unit.groups:
+            continue
+        rows = by_unit.get_group(unit["id"])
+        cumulative = [int(rows.loc[rows["ref_date"] <= date, "population"].sum()) for date in dates]
+        if any(cumulative):
+            unit["corrections"] = cumulative
 
 
 def unit_features(
@@ -269,6 +290,8 @@ def export(
             "breaks": metadata.breaks,
         },
     )
+    if (interim_dir / CORRECTIONS_TABLE).exists():
+        add_corrections(population, pd.read_parquet(interim_dir / CORRECTIONS_TABLE))
     observations = population["observations"]
     years = [o["year"] for o in observations]
     flagged = {
