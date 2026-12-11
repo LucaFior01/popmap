@@ -240,6 +240,10 @@ export class MapCanvas {
    */
   setContent(content: Content, duration: number): void {
     const now = performance.now();
+    // The population cartogram's shapes as they are on screen now, taken
+    // before the tween below restarts: a new year morphs from here. (Taken
+    // after, a drag snapped every shape back to where the last morph began.)
+    const shapesOnScreen = this.currentShapes(now);
     const shown = (key: string): string | undefined => this.colourAt(key, now);
     const nextColours = new Map<string, string>();
     const units = content.population ? content.population.units.map((u) => ["pop", u] as const) : content.layers.flatMap((layer) => layer.units.map((u) => [layer.spec.id, u] as const));
@@ -259,7 +263,7 @@ export class MapCanvas {
       const next = yearShapes(population.file, population.comparison);
       const sameFile = key === this.shapesKey;
       // Morph from the shapes on screen, unless this is a different file.
-      this.shapesFrom = sameFile && animate ? this.currentShapes(now) : next;
+      this.shapesFrom = sameFile && animate ? shapesOnScreen : next;
       this.shapesTo = next;
       this.ghostShapes = yearShapes(population.file, population.base);
       if (!sameFile) this.flat = { x: 0, y: 0, zoom: 1 };
