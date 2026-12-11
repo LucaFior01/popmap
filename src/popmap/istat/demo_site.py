@@ -15,6 +15,14 @@ Two pages matter (checked 4 December 2026):
   all-municipality files with the same numbers; ADR 0007 picks
   `PopolazioneEta-SingolaArea-Comuni.zip`, one small CSV per municipality.
 
+A third page (checked 11 December 2026) gives the demographic balance that
+separates census and registry corrections from births, deaths and moves
+(ADR 0036):
+
+- `app/?i=P02`: the yearly demographic balance from 2019, with the same
+  year drop-down as the POS page. The page for one year links that year's
+  all-municipality file, whose name ends in `_it_Comuni.zip`.
+
 The functions that read HTML are pure (text in, values out) so they can be
 tested on saved copies of the pages.
 """
@@ -26,12 +34,14 @@ from urllib.parse import urlencode, urljoin
 # Entry pages. These are the site's public addresses, not file locations.
 POS_PAGE_URL = "https://demo.istat.it/app/?i=POS"
 RIC_PAGE_URL = "https://demo.istat.it/app/?i=RIC"
+BALANCE_PAGE_URL = "https://demo.istat.it/app/?i=P02"
 
 # The id of the year drop-down on the POS page.
 YEAR_SELECT_ID = "a0"
 
 POSAS_MUNICIPAL_FILE = re.compile(r"POSAS_(\d{4})_it_Comuni\.zip$")
 RECONSTRUCTION_MUNICIPAL_FILE = re.compile(r"PopolazioneEta-SingolaArea-Comuni\.zip$")
+BALANCE_MUNICIPAL_FILE = re.compile(r"P2_(\d{4})_it_Comuni\.zip$")
 
 
 class DiscoveryError(RuntimeError):
@@ -76,20 +86,20 @@ def links_on_page(html: str) -> list[str]:
     return _read(html).links
 
 
-def offered_years(pos_html: str) -> list[int]:
-    """Return the years in the POS page's year drop-down, oldest first."""
+def offered_years(pos_html: str, page_url: str = POS_PAGE_URL) -> list[int]:
+    """Return the years in a page's year drop-down (POS or P02), oldest first."""
     reader = _read(pos_html)
     years = sorted(int(value) for value in reader.options if value.isdigit())
     if not years:
         raise DiscoveryError(
-            f"No year drop-down (id '{YEAR_SELECT_ID}') with years found on {POS_PAGE_URL}. "
+            f"No year drop-down (id '{YEAR_SELECT_ID}') with years found on {page_url}. "
             "The page layout has probably changed; update popmap/istat/demo_site.py."
         )
     return years
 
 
-def year_page_url(pos_html: str, year: int) -> str:
-    """Return the address of the POS page for `year`.
+def year_page_url(pos_html: str, year: int, page_url: str = POS_PAGE_URL) -> str:
+    """Return the address of the POS page (or another page at `page_url`) for `year`.
 
     The page is a plain HTML form: choosing a year in the drop-down reloads
     the page with the drop-down's name and the chosen year added to the
@@ -97,8 +107,8 @@ def year_page_url(pos_html: str, year: int) -> str:
     """
     reader = _read(pos_html)
     if reader.select_name is None:
-        raise DiscoveryError(f"The year drop-down on {POS_PAGE_URL} has no name attribute.")
-    return f"{POS_PAGE_URL}&{urlencode({reader.select_name: year})}"
+        raise DiscoveryError(f"The year drop-down on {page_url} has no name attribute.")
+    return f"{page_url}&{urlencode({reader.select_name: year})}"
 
 
 def _single_link(html: str, page_url: str, pattern: re.Pattern[str], what: str) -> str:
@@ -127,3 +137,13 @@ def reconstruction_municipal_url(ric_html: str) -> str:
     return _single_link(
         ric_html, RIC_PAGE_URL, RECONSTRUCTION_MUNICIPAL_FILE, "the municipal reconstruction file"
     )
+
+
+def balance_municipal_url(year_html: str, page_url: str, year: int) -> str:
+    """Return the URL of the all-municipality balance file linked from the page for `year`."""
+    url = _single_link(year_html, page_url, BALANCE_MUNICIPAL_FILE, "the municipal balance file")
+    match = BALANCE_MUNICIPAL_FILE.search(url)
+    linked_year = int(match.group(1)) if match else None
+    if linked_year != year:
+        raise DiscoveryError(f"The page for {year} links the file for {linked_year}: {url}")
+    return url

@@ -13,6 +13,7 @@ from popmap.validate import (
     REPORT,
     Transfer,
     ValidationError,
+    check_balance_join,
     check_census_join,
     check_eurostat_provinces,
     check_eurostat_sardinia,
@@ -91,6 +92,34 @@ def test_census_join_allows_small_gaps_only():
     result = check_census_join(joined(1011))
     assert not result.passed
     assert result.details == [{"code": "201", "census_2001": 1000, "january_2002": 1011}]
+
+
+def province_rows(populations: dict[str, int]) -> pd.DataFrame:
+    return pd.DataFrame(
+        {
+            "level": "province",
+            "unit_id": ["istat:2026-01-01:province:201"] * len(populations),
+            "ref_date": list(populations),
+            "population": list(populations.values()),
+        }
+    )
+
+
+def test_balance_must_end_on_the_next_january():
+    january = province_rows({"2024-01-01": 1000, "2025-01-01": 990})
+    assert check_balance_join(january, province_rows({"2025-01-01": 990})).passed
+    wrong = check_balance_join(january, province_rows({"2025-01-01": 995}))
+    assert not wrong.passed
+    assert wrong.details == [
+        {
+            "unit_id": "istat:2026-01-01:province:201",
+            "ref_date": "2025-01-01",
+            "balance": 995,
+            "january": 990,
+        }
+    ]
+    # A balance year with no 1 January to compare with is a failure, not a pass.
+    assert not check_balance_join(january, province_rows({"2026-01-01": 980})).passed
 
 
 def test_every_province_outside_sardinia_needs_its_own_nuts3():

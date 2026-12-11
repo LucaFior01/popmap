@@ -27,6 +27,7 @@ export interface LegendOptions {
   lang: Language;
   base: number; // the base year, named in the index's title: "Index (2000 = 100)"
   beyond: { low: boolean; high: boolean }; // some values lie beyond that end of the domain
+  breaks?: boolean; // some unit is dotted for a series break in the period (ADR 0035)
 }
 
 /** Where a value sits along the bar, from 0 to 100 (%). */
@@ -36,7 +37,7 @@ export function barPosition(domain: [number, number, number], value: number): nu
 }
 
 export function renderLegend(container: HTMLElement, options: LegendOptions): void {
-  const { scale, metric, relative, lang, base, beyond } = options;
+  const { scale, metric, relative, lang, base, beyond, breaks = false } = options;
   const [low, centre, high] = scale.domain;
   const at = (value: number) => barPosition(scale.domain, value);
 
@@ -86,6 +87,7 @@ export function renderLegend(container: HTMLElement, options: LegendOptions): vo
   words.append(
     element("span", "", t(lang, relative ? "legend_relative_decline" : "legend_decline")),
     element("span", "legend-nodata", t(lang, "no_data")),
+    ...(breaks ? [element("span", "legend-break", t(lang, "legend_break"))] : []),
     element("span", "", t(lang, relative ? "legend_relative_growth" : "legend_growth")),
   );
   container.replaceChildren(title, bar, ticks, words);
