@@ -3,10 +3,10 @@
 // share (ADRs 0029, 0030). Pure functions of the data and the state, so the
 // drawing code only draws.
 
-import { colourDomain, colourScale, type ColourScale, type Theme } from "./colour";
+import { colourDomain, colourScale, densityDomain, densityScale, type ColourScale, type Theme } from "./colour";
 import type { PopulationTable, UnitFeature } from "./data";
 import { coversPeriod, replacedByItaly, type LayerSpec } from "./layers";
-import { index, lowestValue, metricValue, noChange, scaleFloor } from "./metrics";
+import { density, index, lowestValue, metricValue, noChange, scaleFloor } from "./metrics";
 import type { AppState } from "./state";
 import { inFit } from "./stories";
 
@@ -16,6 +16,7 @@ export interface LayerData {
   table: PopulationTable;
   features: UnitFeature[];
   coarse?: Map<string, UnitFeature>; // simplified shapes by unit id, for drawing zoomed out
+  areas?: Record<string, number>; // km² by unit code, measured by the pipeline (ADR 0039)
 }
 
 export interface UnitView {
@@ -30,6 +31,16 @@ export interface UnitView {
   // The unit's own series has a break within the period (Eurostat's "b", or
   // ISTAT's large census corrections while they are counted): drawn dotted (ADR 0035).
   broken: boolean;
+}
+
+/**
+ * The earliest year a layer must have to be drawn: the base year for the
+ * measures of change; for density, which looks at one year, the comparison
+ * year itself (ADR 0039), so Europe's regions show density in 2020 even with
+ * a 2000 base.
+ */
+export function neededFrom(state: AppState): number {
+  return state.metric === "density" ? state.comparison : state.base;
 }
 
 /** True when a layer is loaded and its source covers both years (ADR 0029). */
@@ -139,12 +150,19 @@ export function hasBreak(table: PopulationTable, unitId: string, state: AppState
 }
 
 function valueOf(
-  table: PopulationTable,
+  layer: LayerData,
   state: AppState,
-  unitId: string,
+  feature: UnitFeature,
   comparison: number,
   relativeTo: number | undefined,
 ): number {
+  const { table } = layer;
+  const unitId = feature.properties.unit_id;
+  if (state.metric === "density") {
+    // People per km² in the comparison year alone: the base year plays no part.
+    const population = table.get(unitId, comparison);
+    return population === undefined ? Number.NaN : density(population, layer.areas?.[feature.properties.code]);
+  }
   const pair = periodPopulations(table, unitId, state.base, comparison, state.corrections);
   if (pair === undefined) return Number.NaN;
   return metricValue(state.metric, pair[0], pair[1], table.time(state.base), table.time(comparison), relativeTo);
@@ -152,7 +170,7 @@ function valueOf(
 
 /** "Relative to the world": the world's index for a comparison year, or undefined when not relative. */
 function relativeTo(world: LayerData | undefined, state: AppState, comparison: number): number | undefined {
-  if (!state.relative || world === undefined) return undefined;
+  if (!state.relative || state.metric === "density" || world === undefined) return undefined;
   return totalIndex(world.table, world.features, state.base, comparison);
 }
 
@@ -166,7 +184,7 @@ function relativeTo(world: LayerData | undefined, state: AppState, comparison: n
  */
 export function colourScaleFor(layers: readonly LayerData[], state: AppState, theme: Theme): ColourScale {
   const exists = (spec: LayerSpec) =>
-    layerExists(layers.find((l) => l.spec.id === spec.id), state.base, state.comparison);
+    layerExists(layers.find((l) => l.spec.id === spec.id), neededFrom(state), state.comparison);
   const world = layers.find((l) => l.spec.scope === "world");
   const values: number[] = [];
   for (const layer of layers) {
@@ -176,9 +194,10 @@ export function colourScaleFor(layers: readonly LayerData[], state: AppState, th
     );
     for (const year of yearsForScale(layer.table.years, state.base, state.comparison, state.metric)) {
       const total = relativeTo(world, state, year);
-      for (const f of features) values.push(valueOf(layer.table, state, f.properties.unit_id, year, total));
+      for (const f of features) values.push(valueOf(layer, state, f, year, total));
     }
   }
+  if (state.metric === "density") return densityScale(densityDomain(values), state.scale, theme);
   const domain = colourDomain(values, noChange(state.metric), scaleFloor(state.metric), lowestValue(state.metric));
   return colourScale(domain, state.scale, theme);
 }
@@ -195,17 +214,20 @@ export function unitViews(
     const unitId = feature.properties.unit_id;
     const pBase = layer.table.get(unitId, state.base);
     const pComparison = layer.table.get(unitId, state.comparison);
-    const hasData = pBase !== undefined && pComparison !== undefined;
+    const value = valueOf(layer, state, feature, state.comparison, total);
+    // Density needs only the comparison year (and an area); the changes need both years.
+    const density = state.metric === "density";
+    const hasData = density ? Number.isFinite(value) : pBase !== undefined && pComparison !== undefined;
     return {
       feature,
       unitId,
       layer,
       pBase: pBase ?? Number.NaN,
       pComparison: pComparison ?? Number.NaN,
-      value: valueOf(layer.table, state, unitId, state.comparison, total),
+      value,
       hasData,
       inFit: inFit(state.fit, layer.spec.scope, feature.properties.code, feature.properties.parent),
-      broken: hasData && hasBreak(layer.table, unitId, state),
+      broken: hasData && !density && hasBreak(layer.table, unitId, state), // breaks concern change, not one year
     };
   });
 }

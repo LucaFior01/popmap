@@ -157,6 +157,14 @@ export class PopulationTable {
   }
 }
 
+/** Each unit's area, measured by the pipeline from full-resolution boundaries (`popmap areas`, ADR 0039). */
+export interface AreasFile {
+  format: 1;
+  unit: "km2";
+  source: { name: string; url: string };
+  levels: Record<string, Record<string, number>>; // level → unit code → km²
+}
+
 export interface SiteData {
   scope: Scope;
   population: PopulationFile;
@@ -165,6 +173,7 @@ export interface SiteData {
   /** The same shapes with detail under a pixel at a continent's zoom removed, by level (ADR 0029). */
   coarse: Record<string, UnitFeature[]>;
   manifest: Manifest;
+  areas: AreasFile;
 }
 
 /**
@@ -217,9 +226,10 @@ function coarseUnitsOf(topology: Topology): UnitFeature[] {
 const loaded = new Map<Scope, Promise<SiteData>>();
 
 async function load(scope: Scope): Promise<SiteData> {
-  const [population, manifest] = await Promise.all([
+  const [population, manifest, areas] = await Promise.all([
     getJson<PopulationFile>(dataFileUrl(scope, "population.json")),
     getJson<Manifest>(dataFileUrl(scope, "manifest.json")),
+    getJson<AreasFile>(dataFileUrl(scope, "areas.json")),
   ]);
   const topologies = await Promise.all(
     population.levels.map((level) => getJson<Topology>(dataFileUrl(scope, `${level}.topo.json`))),
@@ -232,7 +242,7 @@ async function load(scope: Scope): Promise<SiteData> {
     units[level] = unitsOf(topology);
     coarse[level] = coarseUnitsOf(topology);
   });
-  return { scope, population, table: new PopulationTable(population), units, coarse, manifest };
+  return { scope, population, table: new PopulationTable(population), units, coarse, manifest, areas };
 }
 
 /** A scope's data, downloaded the first time it is asked for and kept afterwards. */
