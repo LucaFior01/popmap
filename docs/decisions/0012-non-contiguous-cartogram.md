@@ -1,6 +1,6 @@
 # 0012. Cartogram: non-contiguous, scaled about each unit's centroid
 
-Status: Accepted (4 December 2026). The owner accepted it together with every proposal made while completing the PoC.
+Status: Superseded by ADR 0032 (11 December 2026): the change cartogram was removed in favour of the population cartogram (ADR 0028). Was accepted on 4 December 2026, together with every proposal made while completing the PoC.
 
 ## Context
 
