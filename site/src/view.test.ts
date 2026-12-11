@@ -4,7 +4,13 @@ import { LAYERS, type LayerSpec } from "./layers";
 import { defaultState } from "./state";
 import { colourScaleFor, drawnFeatures, hasBreak, layerExists, periodPopulations, unitViews, yearsForScale, yearsOnSide, type LayerData } from "./view";
 
-function layer(id: string, years: number[], units: Record<string, number[]>, codes?: Record<string, string>): LayerData {
+function layer(
+  id: string,
+  years: number[],
+  units: Record<string, number[]>,
+  codes?: Record<string, string>,
+  areas?: Record<string, number>,
+): LayerData {
   const spec = LAYERS.find((l) => l.id === id) as LayerSpec;
   const file: PopulationFile = {
     format: 2,
@@ -23,7 +29,7 @@ function layer(id: string, years: number[], units: Record<string, number[]>, cod
       properties: { unit_id: uid, code: codes?.[uid] ?? uid, name: uid, parent: "", cx: 0, cy: 0 },
     }),
   );
-  return { spec, table: new PopulationTable(file), features };
+  return { spec, table: new PopulationTable(file), features, ...(areas ? { areas } : {}) };
 }
 
 describe("years the colour scale is fitted to (ADR 0027)", () => {
@@ -147,5 +153,29 @@ describe("leaving ISTAT's census and registry corrections out (ADR 0036)", () =>
     expect(hasBreak(table, "p", { ...state, corrections: true })).toBe(false);
     expect(hasBreak(table, "p", { ...state, base: 2020 })).toBe(false);
     expect(hasBreak(table, "q", state)).toBe(false);
+  });
+});
+
+describe("population density (ADR 0039)", () => {
+  const years = [2000, 2020];
+  const world = layer("world:country", years, { A: [100, 200], B: [10, 10], C: [5, 5] }, undefined, { A: 2, B: 10 });
+  const state = { ...defaultState(years, "en"), base: 2000, comparison: 2020, metric: "density" as const, relative: true };
+
+  it("is the comparison year's population over the area, whatever the base year", () => {
+    const views = unitViews(world, state, () => true, world);
+    expect(views.find((u) => u.unitId === "A")?.value).toBe(100);
+    expect(views.find((u) => u.unitId === "B")?.value).toBe(1);
+  });
+
+  it("has no data without an area, and never shows series breaks", () => {
+    const c = unitViews(world, state, () => true, world).find((u) => u.unitId === "C");
+    expect(c?.hasData).toBe(false);
+    expect(c?.broken).toBe(false);
+  });
+
+  it("uses a logarithmic scale, ignoring 'relative to the world'", () => {
+    const scale = colourScaleFor([world], state, "light");
+    expect(scale.log).toBe(true);
+    expect(scale.domain[0]).toBeGreaterThan(0);
   });
 });

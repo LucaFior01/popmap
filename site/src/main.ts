@@ -24,7 +24,7 @@ import { type AppState, type Language, type MapType, type ScaleType, decodeState
 import { FIT_REGIONS, STORIES, currentStory, insideFit, type FitId, type Story } from "./stories";
 import { THEME_CHOICES, resolveTheme, storeChoice, storedChoice, watchSystemTheme, type ThemeChoice } from "./theme";
 import { Timeline, playPace } from "./timeline";
-import { colourScaleFor, layerExists, totalIndex, unitViews, type LayerData, type UnitView } from "./view";
+import { colourScaleFor, layerExists, neededFrom, totalIndex, unitViews, type LayerData, type UnitView } from "./view";
 
 const DRAG_MS = 180; // colour change while a handle is dragged: short, so it follows the hand
 const CHANGE_MS = 500; // colour change for other settings
@@ -127,12 +127,13 @@ function start(world: SiteData): void {
     for (const spec of LAYERS.filter((l) => l.scope === data.scope)) {
       const features = data.units[spec.level];
       const coarse = new Map((data.coarse[spec.level] ?? []).map((f) => [f.properties.unit_id, f]));
-      if (features !== undefined) layers.set(spec.id, { spec, table: data.table, features, coarse });
+      const areas = data.areas.levels[spec.level] ?? {};
+      if (features !== undefined) layers.set(spec.id, { spec, table: data.table, features, coarse, areas });
     }
   }
   addScope(world);
 
-  const exists = (spec: LayerSpec): boolean => layerExists(layers.get(spec.id), state.base, state.comparison);
+  const exists = (spec: LayerSpec): boolean => layerExists(layers.get(spec.id), neededFrom(state), state.comparison);
 
   const mapContainer = byId("map");
   mapContainer.replaceChildren();
@@ -265,11 +266,13 @@ function start(world: SiteData): void {
       const onScreen = population
         ? cartogramPlace() === scope
         : scope === "world" || (inView && scopeLayers.some((l) => exists(l) && tierOpacity(l.tier, scale) > 0.5));
+      // Density looks at the comparison year alone: breaks in the series between two years do not touch it.
+      const density = state.metric === "density";
       if (onScreen) {
-        for (const note of data.population.breaks) {
+        for (const note of density ? [] : data.population.breaks) {
           if (spansBreak(base, comparison, [note])) lines.push(t(lang, "break_warning", { note: note[lang] }));
         }
-        for (const year of new Set([base, comparison])) {
+        for (const year of new Set(density ? [comparison] : [base, comparison])) {
           if (data.table.yearsFlagged("estimate").includes(year)) lines.push(t(lang, "estimate_warning", { year }));
           if (data.table.yearsFlagged("projection").includes(year)) lines.push(t(lang, "projection_warning", { year }));
         }
@@ -289,7 +292,7 @@ function start(world: SiteData): void {
     }
     // Only Italy reports its corrections; say so wherever the option is on and Italy is in the period.
     const italy = scopes.get("italy");
-    if (state.corrections && italy !== undefined && coversPeriod(italy.table.years, base, comparison)) {
+    if (state.corrections && state.metric !== "density" && italy !== undefined && coversPeriod(italy.table.years, base, comparison)) {
       lines.push(t(lang, "corrections_note"));
     }
     if (population) {
@@ -376,7 +379,7 @@ function start(world: SiteData): void {
       parts.push(hint);
     }
     card.replaceChildren(...parts);
-    markLegend(legend, content.scale.domain, unit.value);
+    markLegend(legend, content.scale.domain, unit.value, content.scale.log);
   }
 
   function syncControls(): void {
@@ -387,7 +390,11 @@ function start(world: SiteData): void {
     for (const button of all("[data-map]")) button.setAttribute("aria-pressed", String(button.dataset["map"] === state.map));
     for (const button of all("[data-lang]")) button.setAttribute("aria-pressed", String(button.dataset["lang"] === state.lang));
     byId<HTMLSelectElement>("metric").value = state.metric;
-    byId<HTMLInputElement>("relative").checked = state.relative;
+    // Density is not a change, so "relative to the world" means nothing for it (ADR 0039).
+    const relative = byId<HTMLInputElement>("relative");
+    relative.checked = state.relative && state.metric !== "density";
+    relative.disabled = state.metric === "density";
+    relative.title = state.metric === "density" ? t(state.lang, "density_relative_off") : "";
     byId<HTMLInputElement>("corrections").checked = state.corrections;
     for (const input of all<HTMLInputElement>("input[name=scale]")) input.checked = input.value === state.scale;
     const play = byId("play");
@@ -402,8 +409,14 @@ function start(world: SiteData): void {
     const centre = placeAt(view, canvas.size, [canvas.size.width / 2, canvas.size.height / 2]);
     const place =
       state.map === "population" ? cartogramPlace() : centre === null ? "world" : placeOf(centre, pixelsPerRadian(view, canvas.size));
-    const measure = t(state.lang, state.relative ? "legend_title_relative" : `legend_title_${state.metric}`, { year: state.base });
-    byId("period").textContent = `${measure} · ${t(state.lang, `scope_${place}` as StringKey)} · ${state.base}–${state.comparison}`;
+    const where = t(state.lang, `scope_${place}` as StringKey);
+    if (state.metric === "density") {
+      // Density looks at the comparison year alone.
+      byId("period").textContent = `${t(state.lang, "metric_density")} · ${where} · ${state.comparison}`;
+    } else {
+      const measure = t(state.lang, state.relative ? "legend_title_relative" : `legend_title_${state.metric}`, { year: state.base });
+      byId("period").textContent = `${measure} · ${where} · ${state.base}–${state.comparison}`;
+    }
     for (const button of all<HTMLButtonElement>("[data-place]")) {
       const name = button.dataset["place"] as Scope;
       button.setAttribute("aria-current", String(name === place));
@@ -438,6 +451,7 @@ function start(world: SiteData): void {
       relative: state.relative,
       lang,
       base: state.base,
+      comparison: state.comparison,
       beyond: { low: values.some((u) => u.value < low), high: values.some((u) => u.value > high) },
       breaks: !content.population && unitsOnScreen().some((u) => u.broken),
     });

@@ -32,8 +32,9 @@ export const CLASSES_PER_SIDE = 4;
 
 export interface ColourScale {
   colour: (value: number) => string;
-  domain: [number, number, number]; // low, no change, high
+  domain: [number, number, number]; // low, no change, high (density: low, geometric middle, high)
   classes: number[]; // class boundaries for a classed scale; empty when continuous
+  log: boolean; // sequential on a logarithmic axis (density, ADR 0039) rather than diverging
 }
 
 /** Distance along a side of the ramp, 0 to 1, for a share of the side's range (ADR 0038). */
@@ -146,5 +147,60 @@ export function colourScale(domain: [number, number, number], type: ScaleType, t
     classes.push(centre);
     for (let i = 1; i < CLASSES_PER_SIDE; i += 1) classes.push(centre + (high - centre) * step(i));
   }
-  return { colour, domain, classes };
+  return { colour, domain, classes, log: false };
+}
+
+// Density (ADR 0039) runs over four orders of magnitude, from a few people
+// per km² in deserts to thousands in cities, so it is coloured on a log
+// axis, in one hue: there is no "no change" to diverge from. Blue-green, so
+// it never reads as the purple growth or orange decline of the other measures.
+const DENSITY_RAMPS: Record<Theme, string[]> = {
+  // The sparse end is tinted, not neutral, so deserts and tundra still read as land with figures.
+  light: ["#e6eadc", "#c4dcd5", "#8dbfc4", "#4c93ad", "#22628f", "#0e3460"],
+  dark: ["#36444c", "#2a5464", "#2c7690", "#4d9fbd", "#93cde0", "#def3f8"],
+};
+
+/** Classes in a classed density scale, at equal steps of the logarithm. */
+export const DENSITY_CLASSES = 8;
+/** Densities below and above these percentiles take the colour at the end, as outliers do in ADR 0025. */
+export const DENSITY_QUANTILES: [number, number] = [0.02, 0.98];
+/** The density domain spans at least this ratio, so a region of near-equal densities is not painted end to end. */
+export const DENSITY_MIN_RATIO = 10;
+
+/**
+ * The density domain [low, geometric middle, high]: from the 2nd to the
+ * 98th percentile of the positive values, so a handful of city states and
+ * empty islands do not stretch the scale; widened to at least a tenfold span.
+ */
+export function densityDomain(values: Iterable<number>): [number, number, number] {
+  const sorted = [...values].filter((v) => Number.isFinite(v) && v > 0).sort((a, b) => a - b);
+  if (sorted.length === 0) return [1, 10, 100];
+  const at = (q: number) => sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))] as number;
+  let low = at(DENSITY_QUANTILES[0]);
+  let high = at(DENSITY_QUANTILES[1]);
+  const ratio = high / low;
+  if (ratio < DENSITY_MIN_RATIO) {
+    const widen = Math.sqrt(DENSITY_MIN_RATIO / ratio);
+    low /= widen;
+    high *= widen;
+  }
+  return [low, Math.sqrt(low * high), high];
+}
+
+/** The sequential, logarithmic colour scale for densities. */
+export function densityScale(domain: [number, number, number], type: ScaleType, theme: Theme): ColourScale {
+  const [low, , high] = domain;
+  const interpolate = piecewise(interpolateLab, DENSITY_RAMPS[theme]);
+  const span = Math.log(high / low);
+  const position = (value: number): number => Math.min(1, Math.max(0, Math.log(value / low) / span));
+  const colour = (value: number): string => {
+    const p = value > 0 ? position(value) : 0;
+    if (type !== "classed") return interpolate(p);
+    return interpolate((Math.min(DENSITY_CLASSES - 1, Math.floor(p * DENSITY_CLASSES)) + 0.5) / DENSITY_CLASSES);
+  };
+  const classes: number[] = [];
+  if (type === "classed") {
+    for (let i = 1; i < DENSITY_CLASSES; i += 1) classes.push(low * Math.exp((span * i) / DENSITY_CLASSES));
+  }
+  return { colour, domain, classes, log: true };
 }

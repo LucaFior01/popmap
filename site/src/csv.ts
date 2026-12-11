@@ -4,9 +4,10 @@
 // have empty cells. The measures are the published figures' change; the
 // last column gives ISTAT's census and registry corrections in the period
 // (ADR 0036), 0 for sources that report none, so a reader can take them out.
+// The unit's area and its density in the comparison year follow (ADR 0039).
 
 import { t } from "./i18n";
-import { annualisedRate, index, metricValue, percentChange, relativeIndex } from "./metrics";
+import { annualisedRate, density, index, metricValue, percentChange, relativeIndex } from "./metrics";
 import type { AppState } from "./state";
 import type { UnitView } from "./view";
 
@@ -34,13 +35,18 @@ export function tableCsv(
     "annualised_rate",
     "index_relative_to_world",
     "statistical_adjustments",
+    "area_km2",
+    `density_${c}`,
   ];
   const lines = units.map((u) => {
     const [tb, tc] = [u.layer.table.time(b), u.layer.table.time(c)];
     const cells = [u.layer.spec.id, quote(name(u)), u.feature.properties.code];
-    if (!u.hasData) {
+    const area = u.layer.areas?.[u.feature.properties.code];
+    const perKm2 = density(u.pComparison, area);
+    const areaCells = [area === undefined ? "" : String(area), Number.isFinite(perKm2) ? perKm2.toFixed(2) : ""];
+    if (!Number.isFinite(u.pBase) || !Number.isFinite(u.pComparison)) {
       const known = (p: number) => (Number.isFinite(p) ? String(p) : "");
-      return [...cells, known(u.pBase), known(u.pComparison), "", "", "", "", "", ""].join(",");
+      return [...cells, known(u.pBase), known(u.pComparison), "", "", "", "", "", "", ...areaCells].join(",");
     }
     const rate = annualisedRate(u.pBase, u.pComparison, tb, tc);
     return [
@@ -53,6 +59,7 @@ export function tableCsv(
       Number.isFinite(rate) ? rate.toFixed(6) : "",
       relativeIndex(index(u.pBase, u.pComparison), worldIndex).toFixed(4),
       String(u.layer.table.correctionsBetween(u.unitId, b, c)),
+      ...areaCells,
     ].join(",");
   });
   return [header.join(","), ...lines].join("\n") + "\n";

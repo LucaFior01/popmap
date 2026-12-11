@@ -14,12 +14,26 @@
 
 export type MetricName = "index" | "percent" | "absolute" | "rate";
 
+/** The measures of change that can colour the map, on the diverging scale. */
+export type ChangeMetric = Exclude<MetricName, "absolute">;
+
 /**
- * The measures that can colour the map. Absolute change cannot: one colour
+ * The measures that can colour the map: a change, or the population density
+ * in the comparison year (ADR 0039). Absolute change cannot: one colour
  * scale for China and for a province would say nothing (ADR 0030). It is
  * still shown in the card and the CSV.
  */
-export type ColourMetric = Exclude<MetricName, "absolute">;
+export type ColourMetric = ChangeMetric | "density";
+
+/** True for the measures of change, false for density, which looks at one year only. */
+export function isChange(metric: ColourMetric): metric is ChangeMetric {
+  return metric !== "density";
+}
+
+/** People per km²: NaN where the area is unknown or not positive. */
+export function density(population: number, areaKm2: number | undefined): number {
+  return areaKm2 !== undefined && areaKm2 > 0 ? population / areaKm2 : Number.NaN;
+}
 
 export function index(pBase: number, pComparison: number): number {
   return (pComparison / pBase) * 100;
@@ -113,11 +127,11 @@ export function noChange(metric: MetricName): number {
  * side with only tiny changes is not painted in its deepest colour: 0.1% a
  * year, 1% or 1 index point.
  */
-export function scaleFloor(metric: ColourMetric): number {
+export function scaleFloor(metric: ChangeMetric): number {
   return metric === "rate" ? 0.001 : 1;
 }
 
 /** The lowest value a metric can take: a population cannot fall below zero. */
-export function lowestValue(metric: ColourMetric): number {
+export function lowestValue(metric: ChangeMetric): number {
   return metric === "index" ? 0 : metric === "percent" ? -100 : -1;
 }

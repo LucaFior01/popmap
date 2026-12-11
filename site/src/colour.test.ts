@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CLASSES_PER_SIDE, colourDomain, ramp, colourScale, neutralColour, sideExtent } from "./colour";
+import { CLASSES_PER_SIDE, DENSITY_CLASSES, colourDomain, densityDomain, densityScale, ramp, colourScale, neutralColour, sideExtent } from "./colour";
 
 const lightness = (hex: string): number => {
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
@@ -95,5 +95,36 @@ describe("colour scale", () => {
     expect(scale.colour(0.003)).toBe(scale.colour(0.009));
     expect(scale.colour(0.009)).not.toBe(scale.colour(0.011));
     expect(scale.colour(-0.0001)).not.toBe(scale.colour(0.0001));
+  });
+});
+
+describe("the density scale (ADR 0039)", () => {
+  it("runs from the 2nd to the 98th percentile, with its middle at the geometric mean", () => {
+    const values = Array.from({ length: 100 }, (_, i) => 10 ** (i / 33)); // 1 to ~1,000
+    const [low, middle, high] = densityDomain([...values, 50_000, 0.01, Number.NaN, 0]);
+    expect(low).toBeGreaterThan(1);
+    expect(high).toBeLessThan(1_000);
+    expect(middle).toBeCloseTo(Math.sqrt(low * high));
+  });
+
+  it("spans at least a tenfold range", () => {
+    const [low, , high] = densityDomain([100, 110, 120, 130]);
+    expect(high / low).toBeCloseTo(10);
+  });
+
+  it("colours equal ratios equally far apart, and clamps beyond the ends", () => {
+    const scale = densityScale([1, 100, 10_000], "continuous", "light");
+    expect(scale.log).toBe(true);
+    expect(scale.colour(100)).not.toBe(scale.colour(10));
+    expect(scale.colour(0.1)).toBe(scale.colour(1));
+    expect(scale.colour(1e6)).toBe(scale.colour(10_000));
+    expect(scale.classes).toEqual([]);
+  });
+
+  it("cuts a classed scale at equal steps of the logarithm", () => {
+    const scale = densityScale([1, 100, 10_000], "classed", "light");
+    expect(scale.classes).toHaveLength(DENSITY_CLASSES - 1);
+    expect(scale.classes[3]).toBeCloseTo(100);
+    expect(scale.colour(1.1)).toBe(scale.colour(2.9));
   });
 });
