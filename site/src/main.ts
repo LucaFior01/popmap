@@ -181,11 +181,16 @@ function start(world: SiteData): void {
   function cartogramPlace(): Scope {
     let place: Scope | null = state.focus;
     while (place !== null) {
-      const layer = layers.get(`${place}:${POPULATION_LEVEL[place]}`);
-      if (layer !== undefined && exists(layer.spec)) return place;
+      if (hasCartogram(place)) return place;
       place = WIDER_PLACE[place];
     }
     return "world";
+  }
+
+  /** Whether a place's cartogram has figures for both chosen years (and its data has loaded). */
+  function hasCartogram(place: Scope): boolean {
+    const layer = layers.get(`${place}:${POPULATION_LEVEL[place]}`);
+    return layer !== undefined && exists(layer.spec);
   }
 
   /** The population cartogram of `cartogramPlace`, or null while it downloads (ADR 0028). */
@@ -348,7 +353,15 @@ function start(world: SiteData): void {
     const centre = placeAt(view, canvas.size, [canvas.size.width / 2, canvas.size.height / 2]);
     const place =
       state.map === "population" ? cartogramPlace() : centre === null ? "world" : placeOf(centre, pixelsPerRadian(view, canvas.size));
-    for (const button of all("[data-place]")) button.setAttribute("aria-current", String(button.dataset["place"] === place));
+    for (const button of all<HTMLButtonElement>("[data-place]")) {
+      const name = button.dataset["place"] as Scope;
+      button.setAttribute("aria-current", String(name === place));
+      // In the cartogram, a place without figures for both years is greyed
+      // out rather than offered and then replaced by the world (ADR 0033).
+      const unavailable = state.map === "population" && !hasCartogram(name);
+      button.disabled = unavailable;
+      button.title = unavailable ? t(state.lang, "place_no_figures") : "";
+    }
   }
 
   let urlTimer = 0;
