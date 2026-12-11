@@ -11,6 +11,7 @@ import { formatMetric } from "./format";
 import { t } from "./i18n";
 import type { ColourMetric } from "./metrics";
 import type { Language } from "./state";
+import type { ReferenceName } from "./view";
 
 const STEPS = 48; // colour stops sampled along a continuous bar
 
@@ -25,6 +26,7 @@ export interface LegendOptions {
   scale: ColourScale;
   metric: ColourMetric;
   relative: boolean;
+  reference: ReferenceName; // what "relative to" compares with (ADR 0040)
   lang: Language;
   base: number; // the base year, named in the index's title: "Index (2000 = 100)"
   comparison: number; // the comparison year, named in density's title: "People per km², 2023"
@@ -52,7 +54,7 @@ export function logTicks(low: number, high: number, multiples: readonly number[]
 }
 
 export function renderLegend(container: HTMLElement, options: LegendOptions): void {
-  const { scale, metric, relative, lang, base, comparison, beyond, breaks = false } = options;
+  const { scale, metric, relative, reference, lang, base, comparison, beyond, breaks = false } = options;
   const [low, centre, high] = scale.domain;
   const at = (value: number) => barPosition(scale.domain, value, scale.log);
 
@@ -79,7 +81,7 @@ export function renderLegend(container: HTMLElement, options: LegendOptions): vo
   const title = element(
     "p",
     "legend-title",
-    t(lang, relative && !density ? "legend_title_relative" : `legend_title_${metric}`, { year: density ? comparison : base }),
+    t(lang, relative && !density ? `legend_title_relative_${reference}` : `legend_title_${metric}`, { year: density ? comparison : base }),
   );
   const bar = element("div", "legend-bar");
   bar.style.background = `linear-gradient(90deg, ${gradient})`;
@@ -108,8 +110,8 @@ export function renderLegend(container: HTMLElement, options: LegendOptions): vo
   ticks.append(lowEnd, highEnd);
 
   const words = element("div", "legend-words");
-  const lowWord = density ? "legend_sparse" : relative ? "legend_relative_decline" : "legend_decline";
-  const highWord = density ? "legend_dense" : relative ? "legend_relative_growth" : "legend_growth";
+  const lowWord = density ? "legend_sparse" : relative ? (`legend_relative_decline_${reference}` as const) : "legend_decline";
+  const highWord = density ? "legend_dense" : relative ? (`legend_relative_growth_${reference}` as const) : "legend_growth";
   words.append(
     element("span", "", t(lang, lowWord)),
     element("span", "legend-nodata", t(lang, "no_data")),

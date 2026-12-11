@@ -43,5 +43,6 @@ Status values: **Proposed** (written, waiting for the owner's agreement), **Acce
 | [0037](0037-period-timeline-and-stories.md) | One period timeline, and stories that jump to a period and place | Accepted |
 | [0038](0038-square-root-colour-ramp.md) | Colour: a square-root ramp on each side of the scale | Accepted |
 | [0039](0039-population-density.md) | Population density as a measure, on a log scale, with measured areas | Accepted |
+| [0040](0040-relative-to-the-place-in-focus.md) | "Relative to" compares with the place in focus: the world, the EU or Italy | Accepted |
 
 All facts about external sources in these records were checked against the live sources on 3 December 2026. The raw responses were kept outside the repository; the queries are given in full so they can be re-run.

@@ -157,7 +157,7 @@ For base year b and comparison year t:
 - percent change = index - 100
 - absolute change = P_t - P_b
 - annualised growth rate = (P_t / P_b)^(1 / (t - b)) - 1, undefined when t = b
-- relative index (optional toggle) = unit index / national index × 100, that is, growth relative to Italy as a whole.
+- relative index (optional toggle) = unit index / reference index × 100. The reference is the place in focus: Italy, the EU, or the world (ADR 0040).
 - density = P_t / area, in people per km², from the areas the pipeline measures (ADR 0039). It looks at year t alone; b plays no part, and "relative to" does not apply.
 
 t may be earlier than b. The metrics stay defined; label the view clearly.
@@ -196,7 +196,7 @@ Scheduled run: GitHub Actions, monthly. A new release is a new yearly bulk file 
 - Play button that animates the comparison year from the base year to the latest year.
 - Level: follows the zoom (ADR 0029).
 - Map type: choropleth, cartogram (change) or population cartogram.
-- Metric (choropleth): annualised rate (default), % change, index or population density (ADR 0039), with a toggle for "relative to the world" (off for density). Absolute change is in the card and the CSV, not on the map (ADR 0030).
+- Metric (choropleth): annualised rate (default), % change, index or population density (ADR 0039), with a toggle for "relative to" the place in focus: the world, the EU or Italy (ADR 0040; off for density). Absolute change is in the card and the CSV, not on the map (ADR 0030).
 - Theme: light, dark or the system's, kept in the browser (ADR 0031).
 - Language: EN or IT.
 - All state encoded in the URL query string, so any view can be shared.
