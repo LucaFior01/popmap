@@ -91,7 +91,7 @@
   "map_population_hint": "Ogni luogo dimensionato secondo la sua popolazione (cartogramma)",
   "legend_title_rate": "Variazione media annua",
   "legend_title_percent": "Variazione nel periodo",
-  "legend_title_index": "Numero indice (anno base = 100)",
+  "legend_title_index": "Numero indice ({year} = 100)",
   "legend_title_relative": "Variazione rispetto al mondo",
   "card_measure": "{measure}",
   "card_measure_relative": "{measure}, rispetto al mondo",

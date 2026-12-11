@@ -374,7 +374,7 @@ function start(world: SiteData): void {
       start: `${t(state.lang, "base_year")} ${state.base}`,
       end: `${t(state.lang, "comparison_year")} ${state.comparison}`,
     });
-    byId("measure-title").textContent = t(state.lang, state.relative ? "legend_title_relative" : `legend_title_${state.metric}`);
+    byId("measure-title").textContent = t(state.lang, state.relative ? "legend_title_relative" : `legend_title_${state.metric}`, { year: state.base });
     for (const button of all("[data-map]")) button.setAttribute("aria-pressed", String(button.dataset["map"] === state.map));
     for (const button of all("[data-lang]")) button.setAttribute("aria-pressed", String(button.dataset["lang"] === state.lang));
     byId<HTMLSelectElement>("metric").value = state.metric;
@@ -426,6 +426,7 @@ function start(world: SiteData): void {
       metric: state.metric,
       relative: state.relative,
       lang,
+      base: state.base,
       beyond: { low: values.some((u) => u.value < low), high: values.some((u) => u.value > high) },
     });
     showNotes();
