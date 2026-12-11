@@ -29,7 +29,7 @@ from popmap.harmonise import aggregate, to_reference
 
 CORRECTIONS_TABLE = "corrections_harmonised.parquet"
 # A correction of 1% of a unit's population in one year is a break (ADR 0035).
-# On the balances of 2019-2024 this marks 12 province-years, 11 of them in 2020.
+# On the balances of 2019-2024 this marks 14 province-years, 13 of them in 2020.
 BREAK_SHARE = 0.01
 
 
