@@ -41,5 +41,6 @@ Status values: **Proposed** (written, waiting for the owner's agreement), **Acce
 | [0036](0036-leave-out-census-corrections.md) | Italy: an option to leave ISTAT's census and registry corrections out of the change | Accepted |
 | [0037](0037-period-timeline-and-stories.md) | One period timeline, and stories that jump to a period and place | Accepted |
 | [0038](0038-square-root-colour-ramp.md) | Colour: a square-root ramp on each side of the scale | Accepted |
+| [0039](0039-population-density.md) | Population density as a measure, on a log scale, with measured areas | Proposed |
 
 All facts about external sources in these records were checked against the live sources on 3 December 2026. The raw responses were kept outside the repository; the queries are given in full so they can be re-run.

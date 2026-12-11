@@ -155,6 +155,7 @@ For base year b and comparison year t:
 - absolute change = P_t - P_b
 - annualised growth rate = (P_t / P_b)^(1 / (t - b)) - 1, undefined when t = b
 - relative index (optional toggle) = unit index / national index × 100, that is, growth relative to Italy as a whole.
+- density = P_t / area, in people per km², from the areas the pipeline measures (ADR 0039). It looks at year t alone; b plays no part, and "relative to" does not apply.
 
 t may be earlier than b. The metrics stay defined; label the view clearly.
 
@@ -176,6 +177,7 @@ Each step is a separate module with its own tests.
    - `site/data/region.topo.json`, `site/data/province.topo.json`
    - `site/data/manifest.json` (sources, file URLs, retrieval dates, sizes and SHA-256 checksums per downloaded file, release identifiers, versions, reference geography)
 7. `cartograms`: one contiguous population cartogram per level and year, `site/data/<scope>/cartogram-<level>.json`, computed from the exported files alone (section 8.3, ADR 0028).
+8. `areas`: each drawn unit's area in km², `site/data/<scope>/areas.json`, measured from full-resolution boundaries (WPP land area for countries), for the density measure (ADR 0039). Run when the reference geography changes; not part of `build`.
 
 One command runs everything from a clean checkout (for example `uv run popmap build`).
 
@@ -191,7 +193,7 @@ Scheduled run: GitHub Actions, monthly. A new release is a new yearly bulk file 
 - Play button that animates the comparison year from the base year to the latest year.
 - Level: follows the zoom (ADR 0029).
 - Map type: choropleth, cartogram (change) or population cartogram.
-- Metric (choropleth): annualised rate (default), % change or index, with a toggle for "relative to the world". Absolute change is in the card and the CSV, not on the map (ADR 0030).
+- Metric (choropleth): annualised rate (default), % change, index or population density (ADR 0039), with a toggle for "relative to the world" (off for density). Absolute change is in the card and the CSV, not on the map (ADR 0030).
 - Theme: light, dark or the system's, kept in the browser (ADR 0031).
 - Language: EN or IT.
 - All state encoded in the URL query string, so any view can be shared.
@@ -203,6 +205,7 @@ Scheduled run: GitHub Actions, monthly. A new release is a new yearly bulk file 
 - For a given base year, the colour domain stays fixed while the comparison year moves, so dragging shows change rather than rescaling (ADRs 0027, 0030).
 - Toggle between continuous and classed scales.
 - Legend showing the domain and the no-change midpoint.
+- Density has its own sequential scale in one hue, on a logarithmic axis, from the 2nd to the 98th percentile (ADR 0039).
 
 ### 8.3 Cartogram
 
