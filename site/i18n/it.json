@@ -102,7 +102,7 @@
   "source_italy_region": "Regione · ISTAT",
   "source_italy_province": "Provincia · ISTAT",
   "detail_missing_europe": "Le regioni europee hanno dati dal 2014 al 2025: per questo periodo l'Europa è mostrata per paese.",
-  "detail_missing_italy": "Regioni e province italiane hanno dati per i censimenti dal 1951 e per ogni anno dal 2002: per questo periodo l'Italia è mostrata come un unico paese.",
+  "detail_missing_italy": "Regioni e province italiane hanno dati per i censimenti dal 1951 e per ogni anno dal 1982: per questo periodo l'Italia è mostrata come un unico paese.",
   "map_label": "Mappa della variazione della popolazione dal {base} al {comparison}. Le frecce spostano la mappa, più e meno ingrandiscono, e il luogo sotto il mirino viene descritto.",
   "csv_layer": "livello",
   "about_section": "{place}",
