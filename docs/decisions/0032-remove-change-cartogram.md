@@ -1,6 +1,6 @@
 # 0032. Remove the non-contiguous change cartogram
 
-Status: Proposed (11 December 2026). The owner asked for it on 11 December 2026; it waits for review in the pull request.
+Status: Accepted (11 December 2026), as proposed. The owner asked for it on 11 December 2026.
 
 ## Context
 

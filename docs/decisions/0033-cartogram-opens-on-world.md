@@ -1,6 +1,6 @@
 # 0033. The population cartogram opens on the world, and falls back to a wider place
 
-Status: Proposed (11 December 2026). The owner asked for the first rule on 11 December 2026.
+Status: Accepted (11 December 2026), as proposed. The owner asked for the first rule on 11 December 2026.
 
 ## Context
 
