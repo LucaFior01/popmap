@@ -384,7 +384,6 @@ function start(world: SiteData): void {
       start: `${t(state.lang, "base_year")} ${state.base}`,
       end: `${t(state.lang, "comparison_year")} ${state.comparison}`,
     });
-    byId("period").textContent = `${state.base}–${state.comparison}`;
     for (const button of all("[data-map]")) button.setAttribute("aria-pressed", String(button.dataset["map"] === state.map));
     for (const button of all("[data-lang]")) button.setAttribute("aria-pressed", String(button.dataset["lang"] === state.lang));
     byId<HTMLSelectElement>("metric").value = state.metric;
@@ -403,6 +402,8 @@ function start(world: SiteData): void {
     const centre = placeAt(view, canvas.size, [canvas.size.width / 2, canvas.size.height / 2]);
     const place =
       state.map === "population" ? cartogramPlace() : centre === null ? "world" : placeOf(centre, pixelsPerRadian(view, canvas.size));
+    const measure = t(state.lang, state.relative ? "legend_title_relative" : `legend_title_${state.metric}`, { year: state.base });
+    byId("period").textContent = `${measure} · ${t(state.lang, `scope_${place}` as StringKey)} · ${state.base}–${state.comparison}`;
     for (const button of all<HTMLButtonElement>("[data-place]")) {
       const name = button.dataset["place"] as Scope;
       button.setAttribute("aria-current", String(name === place));
@@ -436,6 +437,7 @@ function start(world: SiteData): void {
       metric: state.metric,
       relative: state.relative,
       lang,
+      base: state.base,
       beyond: { low: values.some((u) => u.value < low), high: values.some((u) => u.value > high) },
       breaks: !content.population && unitsOnScreen().some((u) => u.broken),
     });

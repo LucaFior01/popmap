@@ -97,7 +97,7 @@ body { margin: 0; background: #f4f0e8; }
   backdrop-filter: blur(14px) saturate(1.2);
 }
 
-/* ---- Masthead: kicker, headline, explanation, places, notes ---- */
+/* ---- Masthead: headline, explanation, places, notes ---- */
 .masthead {
   position: absolute;
   top: var(--gap);
@@ -124,7 +124,7 @@ body { margin: 0; background: #f4f0e8; }
   text-wrap: balance;
 }
 /* The period on its own line, lighter than the title. */
-.headline-period { display: block; color: var(--muted); font-weight: 400; font-variant-numeric: tabular-nums; }
+.headline-period { display: block; margin-top: 4px; color: var(--muted); font-size: 0.56em; font-weight: 400; line-height: 1.25; font-variant-numeric: tabular-nums; }
 .dek { margin: 12px 0 0; max-width: 430px; font-size: 15px; line-height: 1.5; color: var(--muted); text-wrap: pretty; }
 .places { display: flex; align-items: center; gap: 4px; margin-top: 16px; color: var(--faint); }
 .places button {
