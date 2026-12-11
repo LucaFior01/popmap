@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { UnitProperties } from "./data";
 import { STRINGS, dateLabel, formatInteger, t, unitName } from "./i18n";
+import { LAYERS } from "./layers";
 import { SCOPES } from "./scope";
 
 describe("interface strings", () => {
@@ -52,14 +53,15 @@ describe("interface strings", () => {
     expect(unitName("it", "country", italy)).toBe("Italia");
   });
 
-  it("has the strings every scope and level needs", () => {
-    const prefixes = ["title", "subtitle", "scope", "total", "to_total", "about_intro",
-      "about_concept_value", "about_reference_value", "about_validation_value"];
+  it("has the strings every scope and layer needs", () => {
+    const prefixes = ["scope", "about_intro", "about_concept_value", "about_reference_value",
+      "about_validation_value"];
     for (const scope of SCOPES) {
       for (const prefix of prefixes) expect(STRINGS.en, `${prefix}_${scope}`).toHaveProperty(`${prefix}_${scope}`);
     }
-    for (const level of ["region", "province", "country", "nuts2", "nuts3"]) {
-      expect(STRINGS.en).toHaveProperty(`level_${level}`);
+    for (const layer of LAYERS) {
+      expect(STRINGS.en).toHaveProperty(`source_${layer.scope}_${layer.level}`);
     }
+    for (const scope of ["europe", "italy"]) expect(STRINGS.en).toHaveProperty(`detail_missing_${scope}`);
   });
 });

@@ -4,6 +4,7 @@
 
 import type { Feature, MultiPolygon, Polygon } from "geojson";
 import { feature } from "topojson-client";
+import { presimplify, simplify, sphericalTriangleArea } from "topojson-simplify";
 import type { GeometryCollection, Topology } from "topojson-specification";
 import { decimalYear, type SeriesBreak } from "./metrics";
 import type { Scope } from "./scope";
@@ -142,8 +143,18 @@ export interface SiteData {
   population: PopulationFile;
   table: PopulationTable;
   units: Record<string, UnitFeature[]>; // by level
+  /** The same shapes with detail under a pixel at a continent's zoom removed, by level (ADR 0029). */
+  coarse: Record<string, UnitFeature[]>;
   manifest: Manifest;
 }
+
+/**
+ * The smallest triangle kept in the coarse shapes, in steradians: about a
+ * third of a square pixel at 3,000 pixels per radian, the zoom up to which
+ * the map draws them (map.ts). Drawing fewer points keeps zooming smooth;
+ * closer in, the full shapes are drawn.
+ */
+export const COARSE_WEIGHT = 4e-8;
 
 // Vite gives every data file a URL with a content hash; this maps the file's
 // path in the repository ("../data/world/population.json") to that URL.
@@ -173,6 +184,17 @@ function unitsOf(topology: Topology): UnitFeature[] {
   return collection.features as UnitFeature[];
 }
 
+/**
+ * The shapes with small detail removed (Visvalingam's method, by the area
+ * of the triangle each point makes with its neighbours, on the sphere).
+ * Shared borders are simplified once, so neighbours still meet.
+ */
+function coarseUnitsOf(topology: Topology): UnitFeature[] {
+  // The simplify package types topologies slightly differently from the client's.
+  const weighted = presimplify(topology as Parameters<typeof presimplify>[0], sphericalTriangleArea);
+  return unitsOf(simplify(weighted, COARSE_WEIGHT) as Topology);
+}
+
 const loaded = new Map<Scope, Promise<SiteData>>();
 
 async function load(scope: Scope): Promise<SiteData> {
@@ -184,11 +206,14 @@ async function load(scope: Scope): Promise<SiteData> {
     population.levels.map((level) => getJson<Topology>(dataFileUrl(scope, `${level}.topo.json`))),
   );
   const units: Record<string, UnitFeature[]> = {};
+  const coarse: Record<string, UnitFeature[]> = {};
   population.levels.forEach((level, i) => {
     const topology = topologies[i];
-    if (topology !== undefined) units[level] = unitsOf(topology);
+    if (topology === undefined) return;
+    units[level] = unitsOf(topology);
+    coarse[level] = coarseUnitsOf(topology);
   });
-  return { scope, population, table: new PopulationTable(population), units, manifest };
+  return { scope, population, table: new PopulationTable(population), units, coarse, manifest };
 }
 
 /** A scope's data, downloaded the first time it is asked for and kept afterwards. */
