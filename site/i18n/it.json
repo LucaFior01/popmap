@@ -109,5 +109,6 @@
   "csv_layer": "livello",
   "about_section": "{place}",
   "about_how": "Come funziona la mappa",
-  "about_how_value": "Una sola mappa mostra tre fonti. I paesi del mondo vengono dall'ONU; ingrandendo l'Europa compaiono le regioni NUTS di Eurostat, e ingrandendo l'Italia le regioni e le province dell'ISTAT. Una fonte compare solo se ha dati per entrambi gli anni scelti. I colori mostrano di norma la variazione media annua, su una scala i cui due lati arrivano ciascuno al proprio estremo, per cui il centro della legenda non è sempre al centro."
+  "about_how_value": "Una sola mappa mostra tre fonti. I paesi del mondo vengono dall'ONU; ingrandendo l'Europa compaiono le regioni NUTS di Eurostat, e ingrandendo l'Italia le regioni e le province dell'ISTAT. Una fonte compare solo se ha dati per entrambi gli anni scelti. I colori mostrano di norma la variazione media annua, su una scala i cui due lati arrivano ciascuno al proprio estremo, per cui il centro della legenda non è sempre al centro.",
+  "population_wider": "{place} non ha dati per entrambi gli anni, quindi il cartogramma mostra {shown}."
 }
