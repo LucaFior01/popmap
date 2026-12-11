@@ -1,6 +1,6 @@
 # Italian population change map: specification
 
-Version 1.6, 10 December 2026. Written for Claude Code. Read the whole file before writing any code.
+Version 1.7, 11 December 2026. Written for Claude Code. Read the whole file before writing any code.
 
 Changes in 1.1, after the data-source checks recorded in ADRs 0001–0005: population now comes from ISTAT bulk files, with SDMX as a cross-check (section 5.1). Sardinia's reform took effect on 1 January 2026, giving 110 provinces (section 4.2). The reference municipality list comes from SITUAS at a fixed date (section 4.1).
 
@@ -13,6 +13,8 @@ Changes in 1.4: the Italy scope reaches back to 1951 with the censuses of 1951�
 Changes in 1.5: the three maps are joined by zoom: zooming into Europe on the world map hands over to the Europe map, and into Italy to the Italy map (section 4.5, ADR 0026).
 
 Changes in 1.6: the contiguous cartogram stretch goal is built as a third map type, the population cartogram: area is population in the comparison year, precomputed for every year (section 8.3, ADR 0028).
+
+Changes in 1.7: the three scopes become layers of one continuous map, drawn on a canvas with an adaptive projection, whose detail fades in as you zoom (section 4.5, ADR 0029; supersedes ADR 0026). The colour scale is lopsided, shared by every layer, and the growth rate is the default measure (section 8.2, ADR 0030). The page is a full-bleed map with light, dark and system themes and an embed mode (section 8.7, ADR 0031).
 
 ## 0. How to work on this repo
 
@@ -103,7 +105,9 @@ Build a municipality crosswalk from ISTAT's records of territorial changes (SITU
 
 ### 4.5 Scopes
 
-A scope is one map with its own reference geography, levels, sources, projection and files (ADR 0020). There are three: `world` (UN WPP countries on Natural Earth shapes, ADR 0021), `europe` (Eurostat NUTS 2024 regions from 2014, ADR 0022) and `italy` (ISTAT, sections 4.1–4.4). Each scope is one adapter. The pipeline writes each scope to `site/data/<scope>/` in the shared compact format (ADR 0024), and the site picks the scope from the URL (`scope=`, default `italy`, so old links still open Italy). Every map can be zoomed and panned, and zooming hands over between them at the same place and scale (ADR 0026). Units are never mixed across scopes: Italy appears in all three, each time from its own source, and the about panel says which. Each scope uses an equal-area projection (ADR 0023), and its colour scale ignores a handful of extreme units (ADR 0025).
+A scope is one source with its own reference geography, levels, sources and files (ADR 0020). There are three: `world` (UN WPP countries on Natural Earth shapes, ADR 0021), `europe` (Eurostat NUTS 2024 regions from 2014, ADR 0022) and `italy` (ISTAT, sections 4.1–4.4). Each scope is one adapter. The pipeline writes each scope to `site/data/<scope>/` in the shared compact format (ADR 0024).
+
+Since 1.7 the site shows the scopes as layers of one map (ADR 0029). The world's countries are always drawn; Europe's NUTS 2 regions and Italy's regions fade in at about a continent's zoom, NUTS 3 regions and Italy's provinces at about a country's. A layer is shown only if its source has figures for both chosen years, so for 1951–1991 Europe stays at country level while Italy's provinces still appear. Where an Italy layer is shown, Europe's Italian units of the same tier are left out, so Italy is always drawn from ISTAT. The projection is Equal Earth for the world and turns smoothly into a Lambert azimuthal equal-area centred on the view as you zoom in (ADR 0023 as amended by ADR 0029). The URL keeps the view (`v=lon,lat,zoom`); `scope=` names where a link without a view opens, so old links still open Italy.
 
 ## 5. Data sources
 
@@ -174,21 +178,22 @@ Scheduled run: GitHub Actions, monthly. A new release is a new yearly bulk file 
 
 ### 8.1 Controls
 
-- Zoom and pan: mouse wheel, pinch with two fingers, dragging, and +, − and "full map" buttons. Zooming hands over between the World, Europe and Italy maps (ADR 0026).
+- Zoom and pan: mouse wheel, pinch with two fingers, dragging, double-click, arrow keys and + and −, and buttons. World / Europe / Italy buttons fly the map there; detail follows the zoom (ADR 0029).
 - Base year: slider plus input box.
 - Comparison year: slider plus input box. This is the one the user drags to watch the map change.
 - Play button that animates the comparison year from the base year to the latest year.
-- Level: regions or provinces.
-- Map type: choropleth or cartogram.
-- Metric (choropleth): index, % change, absolute change, annualised rate, with a toggle for "relative to Italy".
+- Level: follows the zoom (ADR 0029).
+- Map type: choropleth, cartogram (change) or population cartogram.
+- Metric (choropleth): annualised rate (default), % change or index, with a toggle for "relative to the world". Absolute change is in the card and the CSV, not on the map (ADR 0030).
+- Theme: light, dark or the system's, kept in the browser (ADR 0031).
 - Language: EN or IT.
 - All state encoded in the URL query string, so any view can be shared.
 - Years labelled as "1 January YYYY" in tooltips and the about panel.
 
 ### 8.2 Choropleth
 
-- Diverging colour scale centred on no change (index 100), symmetric on both sides, colourblind-safe.
-- For a given base year, the colour domain stays fixed while the comparison year moves, so dragging shows change rather than rescaling. Use the largest absolute deviation over all comparison years for that base.
+- Diverging colour scale centred on no change (index 100), colourblind-safe. Since 1.7 it is lopsided: each side runs to its own extreme, the legend is drawn to scale, and one scale serves every layer (ADR 0030).
+- For a given base year, the colour domain stays fixed while the comparison year moves, so dragging shows change rather than rescaling (ADRs 0027, 0030).
 - Toggle between continuous and classed scales.
 - Legend showing the domain and the no-change midpoint.
 
@@ -205,11 +210,11 @@ Scheduled run: GitHub Actions, monthly. A new release is a new yearly bulk file 
 
 Write an ADR explaining why the PoC is non-contiguous: both years are free choices, so precomputing every (base, comparison) pair is expensive, and a contiguous cartogram is too slow to compute live for smooth dragging.
 
-**Population cartogram (built in 1.6, ADR 0028).** A third map type, contiguous, in the style of Worldmapper: each unit's area is its population in the comparison year, so neighbours stay attached and the map is distorted rather than overlapping. It uses the flow-based method of Gastner, Seguy and More (2018), precomputed in the pipeline (step 7) for every year of every scope and level, so any pair of years is two precomputed maps. The base year sets the colour (the chosen measure, as on the choropleth) and dashed outlines of the base year's own cartogram. Changing the comparison year morphs the shapes. Zoom and pan work, but the hand-over between scopes (section 4.5) is off in this map type, because places are no longer at their geographic position.
+**Population cartogram (built in 1.6, ADR 0028).** A third map type, contiguous, in the style of Worldmapper: each unit's area is its population in the comparison year, so neighbours stay attached and the map is distorted rather than overlapping. It uses the flow-based method of Gastner, Seguy and More (2018), precomputed in the pipeline (step 7) for every year of every scope and level, so any pair of years is two precomputed maps. The base year sets the colour (the chosen measure, as on the choropleth) and dashed outlines of the base year's own cartogram. Changing the comparison year morphs the shapes. Places are no longer at their geographic position, so this map type shows one scope at a time, picked with the World / Europe / Italy buttons, and pans and zooms as a flat picture (ADR 0029).
 
 ### 8.4 Tooltip
 
-Unit name, P_b, P_t, absolute and % change, index, annualised rate, and a break warning when relevant.
+Since 1.7 a card in a corner rather than a box at the pointer: unit name and source, the chosen measure, a line of the unit's population over time, P_b, P_t, absolute and % change, annualised rate, and a break warning when relevant.
 
 ### 8.5 Bilingual interface
 
@@ -225,7 +230,8 @@ Sources with links, retrieval dates from the manifest, the population concept, t
 
 - Keyboard-operable sliders and controls, visible focus.
 - Values always available in the tooltip and the CSV, so nothing depends on colour alone.
-- Responsive layout that works on a phone.
+- Responsive layout that works on a phone. The map fills its container; `?embed=1` drops the headline for use inside another page (ADR 0031).
+- The map itself takes keyboard focus: arrow keys pan, + and − zoom, and the unit under a crosshair is shown in the card (ADR 0029).
 - First load under about 1 MB of data. Slider dragging smooth (target 60 fps) at province level on a mid-range laptop.
 
 ## 9. Tests
