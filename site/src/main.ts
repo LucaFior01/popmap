@@ -18,13 +18,15 @@ import { LAYERS, PLACES, TIER_FADE, placeOf, tierOpacity, type LayerSpec } from 
 import { markLegend, renderLegend } from "./legend";
 import { MapCanvas, type Content, type LayerContent, type Palette } from "./map";
 import { spansBreak, type ColourMetric } from "./metrics";
-import { boxesOverlap, fitBox, panBy, pixelsPerRadian, placeAt, visibleBox, worldScale, type Frame, type GeoView } from "./projection";
+import { boxesOverlap, fitBox, type Box, panBy, pixelsPerRadian, placeAt, visibleBox, worldScale, type Frame, type GeoView } from "./projection";
 import { POPULATION_LEVEL, SCOPES, WIDER_PLACE, type Scope } from "./scope";
 import { type AppState, type Language, type MapType, type ScaleType, decodeState, defaultState, encodeState } from "./state";
+import { FIT_REGIONS, STORIES, currentStory, insideFit, type FitId, type Story } from "./stories";
 import { THEME_CHOICES, resolveTheme, storeChoice, storedChoice, watchSystemTheme, type ThemeChoice } from "./theme";
+import { Timeline } from "./timeline";
 import { colourScaleFor, layerExists, totalIndex, unitViews, type LayerData, type UnitView } from "./view";
 
-const DRAG_MS = 180; // colour change while a slider is dragged: short, so it follows the hand
+const DRAG_MS = 180; // colour change while a handle is dragged: short, so it follows the hand
 const CHANGE_MS = 500; // colour change for other settings
 const URL_DELAY_MS = 300; // the URL follows the view once the map stops moving
 const VIEW_DELAY_MS = 120; // the place buttons and notes follow the view after a pause
@@ -82,10 +84,14 @@ function worldView(frame: Frame): GeoView {
  * place is fitted to the right-hand part, clear of the headline.
  */
 function placeView(place: Scope, frame: Frame): GeoView {
-  if (place === "world") return worldView(frame);
-  if (frame.width < 900) return fitBox(PLACES[place], frame, 0.2);
+  return place === "world" ? worldView(frame) : boxView(PLACES[place], frame);
+}
+
+/** The view of a box of longitudes and latitudes, clear of the headline on a wide screen. */
+function boxView(box: Box, frame: Frame): GeoView {
+  if (frame.width < 900) return fitBox(box, frame, 0.2);
   const part: Frame = { width: frame.width * 0.68, height: frame.height };
-  const fitted = fitBox(PLACES[place], part, 0.16);
+  const fitted = fitBox(box, part, 0.16);
   // Zooms are multiples of the frame's world scale: convert from the part's to the whole frame's.
   const zoom = (fitted.zoom * worldScale(part)) / worldScale(frame);
   return panBy({ ...fitted, zoom }, frame, frame.width * 0.12, 0);
@@ -104,7 +110,9 @@ function start(world: SiteData): void {
   const cartograms = new Map<Scope, CartogramFile>();
   let cartogramError = false;
   let hovered: UnitView | null = null;
+  let pinned: string | null = null; // "layer id|unit id" of the place whose card stays on screen
   let playing: number | null = null;
+  let storyFlight = false; // true while the map flies to a story's region
   let content: Content | null = null;
   let themeChoice: ThemeChoice = storedChoice();
   let systemDark = watchSystemTheme((dark) => {
@@ -135,6 +143,12 @@ function start(world: SiteData): void {
         hovered = unit;
         showCard();
       },
+      // A click pins the card of what was clicked, so it stays while Play
+      // runs; a click on the same place or on the sea unpins it (ADR 0037).
+      onSelect: (unit) => {
+        const key = unit === null ? null : `${unit.layer.spec.id}|${unit.unitId}`;
+        pin(key === pinned ? null : key);
+      },
     },
     embedded,
   );
@@ -153,16 +167,10 @@ function start(world: SiteData): void {
 
   // ---- The years ----
 
-  const baseRange = byId<HTMLInputElement>("base-range");
-  const comparisonRange = byId<HTMLInputElement>("comparison-range");
-  for (const range of [baseRange, comparisonRange]) {
-    range.min = "0";
-    range.max = String(years.length - 1);
-    range.step = "1";
-  }
-  byId("first-year").textContent = String(years[0] ?? "");
-  byId("last-year").textContent = String(years[years.length - 1] ?? "");
-  const yearAt = (input: HTMLInputElement, fallback: number) => years[Math.round(Number(input.value))] ?? fallback;
+  const timeline = new Timeline(byId("timeline"), years, (base, comparison, ending) => {
+    if (playing !== null) stopPlaying();
+    update({ base, comparison }, ending ? CHANGE_MS : DRAG_MS);
+  });
 
   // ---- Rendering ----
 
@@ -242,7 +250,6 @@ function start(world: SiteData): void {
   function notes(): string[] {
     const { lang, base, comparison } = state;
     const lines: string[] = [];
-    if (comparison < base) lines.push(t(lang, "backwards"));
     if (state.metric === "rate" && base === comparison) lines.push(t(lang, "rate_same_year"));
     const view = canvas.view;
     const scale = pixelsPerRadian(view, canvas.size);
@@ -302,41 +309,72 @@ function start(world: SiteData): void {
     );
   }
 
+  function pin(key: string | null): void {
+    pinned = key;
+    canvas.setPinned(key);
+    showCard();
+  }
+
+  /** The pinned place, with its figures for the current years, or null. */
+  function pinnedUnit(): UnitView | null {
+    if (pinned === null || content === null) return null;
+    const [layerId, unitId] = pinned.split("|");
+    if (content.population !== null) {
+      return content.population.units.find((u) => u.layer.spec.id === layerId && u.unitId === unitId) ?? null;
+    }
+    // From the layer's data, not from what is drawn: a pinned province keeps
+    // its card (saying "no data") when the period has no provincial figures.
+    const layer = layers.get(layerId ?? "");
+    if (layer === undefined) return null;
+    return unitViews(layer, state, exists, layers.get("world:country")).find((u) => u.unitId === unitId) ?? null;
+  }
+
   function showCard(): void {
     const card = byId("card");
     const legend = byId("legend");
-    if (hovered === null || content === null) {
+    const shown = pinnedUnit() ?? hovered;
+    card.classList.toggle("pinned", pinned !== null);
+    if (shown === null || content === null) {
       card.classList.add("empty");
       card.replaceChildren(t(state.lang, "card_hint"));
       markLegend(legend, content?.scale.domain ?? [0, 0, 1], null);
       return;
     }
-    const unit = hovered;
+    const unit = shown;
     const colour = Number.isFinite(unit.value) ? content.scale.colour(unit.value) : "transparent";
     card.classList.remove("empty");
-    card.replaceChildren(
-      ...cardContent(unit, {
-        state,
-        name: nameOf(unit),
-        breaks: scopes.get(unit.layer.spec.scope)?.population.breaks ?? [],
-        worldIndex: worldIndex(),
-        colour,
-      }),
-    );
+    const parts = cardContent(unit, {
+      state,
+      name: nameOf(unit),
+      breaks: scopes.get(unit.layer.spec.scope)?.population.breaks ?? [],
+      worldIndex: worldIndex(),
+      colour,
+    });
+    if (pinned !== null) {
+      const unpin = document.createElement("button");
+      unpin.type = "button";
+      unpin.className = "card-unpin";
+      unpin.textContent = "×";
+      unpin.setAttribute("aria-label", t(state.lang, "card_unpin"));
+      unpin.title = t(state.lang, "card_unpin");
+      unpin.addEventListener("click", () => pin(null));
+      parts.unshift(unpin);
+    } else {
+      const hint = document.createElement("p");
+      hint.className = "card-pin-hint";
+      hint.textContent = t(state.lang, "card_pin_hint");
+      parts.push(hint);
+    }
+    card.replaceChildren(...parts);
     markLegend(legend, content.scale.domain, unit.value);
   }
 
   function syncControls(): void {
-    baseRange.value = String(years.indexOf(state.base));
-    comparisonRange.value = String(years.indexOf(state.comparison));
-    const [low, high] = [Number(baseRange.value), Number(comparisonRange.value)].sort((a, b) => a - b);
-    const span = Math.max(1, years.length - 1);
-    const fill = byId("range-fill");
-    fill.style.left = `${((low ?? 0) / span) * 100}%`;
-    fill.style.width = `${(((high ?? 0) - (low ?? 0)) / span) * 100}%`;
-    byId("base-label").textContent = String(state.base);
-    byId("comparison-label").textContent = String(state.comparison);
-    byId("period").textContent = `${state.base} → ${state.comparison}`;
+    timeline.set(state.base, state.comparison, {
+      start: `${t(state.lang, "base_year")} ${state.base}`,
+      end: `${t(state.lang, "comparison_year")} ${state.comparison}`,
+    });
+    byId("period").textContent = `${state.base}–${state.comparison}`;
     for (const button of all("[data-map]")) button.setAttribute("aria-pressed", String(button.dataset["map"] === state.map));
     for (const button of all("[data-lang]")) button.setAttribute("aria-pressed", String(button.dataset["lang"] === state.lang));
     byId<HTMLSelectElement>("metric").value = state.metric;
@@ -345,6 +383,7 @@ function start(world: SiteData): void {
     const play = byId("play");
     play.setAttribute("aria-pressed", String(playing !== null));
     play.setAttribute("aria-label", t(state.lang, playing === null ? "play" : "pause"));
+    showStories();
     showPlace();
   }
 
@@ -405,10 +444,21 @@ function start(world: SiteData): void {
       const focus = centre === null ? "world" : placeOf(centre, pixelsPerRadian(view, canvas.size));
       state = { ...state, view, focus };
     }
+
     if (content === null) return;
     // The rest can wait until the map stops moving for a moment.
     window.clearTimeout(viewTimer);
     viewTimer = window.setTimeout(() => {
+      // A story's fitted colours hold while the map stays on its region
+      // (ADR 0037); not checked during the flight there.
+      const fit = state.fit;
+      if (fit !== null && !storyFlight) {
+        const centre = placeAt(canvas.view, canvas.size, [canvas.size.width / 2, canvas.size.height / 2]);
+        if (centre === null || !insideFit(fit, centre)) {
+          update({ fit: null });
+          return;
+        }
+      }
       showPlace();
       showNotes();
       writeUrl();
@@ -422,39 +472,32 @@ function start(world: SiteData): void {
 
   // ---- Controls ----
 
-  baseRange.addEventListener("input", () => update({ base: yearAt(baseRange, state.base) }, DRAG_MS));
-  comparisonRange.addEventListener("input", () => {
-    const comparison = yearAt(comparisonRange, state.comparison);
-    stopPlaying();
-    update({ comparison }, DRAG_MS);
-  });
-  // The thumb nearer the pointer comes to the front, so either can be dragged where they meet.
-  byId("dual-range").addEventListener("pointerdown", (event) => {
-    const box = baseRange.getBoundingClientRect();
-    const position = ((event.clientX - box.left) / box.width) * (years.length - 1);
-    const nearBase = Math.abs(position - Number(baseRange.value)) < Math.abs(position - Number(comparisonRange.value));
-    baseRange.style.zIndex = nearBase ? "2" : "1";
-    comparisonRange.style.zIndex = nearBase ? "1" : "2";
-  });
-
   function stopPlaying(): void {
     if (playing !== null) window.clearInterval(playing);
     playing = null;
     syncControls();
   }
 
-  // Play: the comparison year runs from the base year to the latest. A long
+  // Play: the end handle runs from the start year to the latest. A long
   // period steps faster, so a whole run takes about 15 seconds at most.
+  // When the place in focus has its own years and the start is one of them
+  // (Italy before 2002 has only census years), Play steps through those, so
+  // the place's own detail stays on screen at every step instead of
+  // flickering back to the country between censuses (ADR 0037).
   byId("play").addEventListener("click", () => {
     if (playing !== null) {
       stopPlaying();
       return;
     }
-    const steps = years.length - 1 - years.indexOf(state.base);
-    const stepMs = Math.max(220, Math.min(700, 15_000 / Math.max(1, steps)));
-    update({ comparison: years[Math.min(years.length - 1, years.indexOf(state.base) + 1)] ?? state.base });
+    const own = scopes.get(state.focus)?.table.years ?? years;
+    const run = (own.includes(state.base) ? own : years).filter((year) => year > state.base);
+    if (run.length === 0) return;
+    const stepMs = Math.max(220, Math.min(700, 15_000 / run.length));
+    let step = 0;
+    update({ comparison: run[0] ?? state.base });
     playing = window.setInterval(() => {
-      const next = years[years.indexOf(state.comparison) + 1];
+      step += 1;
+      const next = run[step];
       if (next === undefined) {
         stopPlaying();
         return;
@@ -481,6 +524,7 @@ function start(world: SiteData): void {
   for (const button of all("[data-place]")) {
     button.addEventListener("click", () => {
       const place = button.dataset["place"] as Scope;
+      if (state.fit !== null) update({ fit: null });
       if (state.map === "population") {
         hovered = null;
         update({ focus: place }, 0);
@@ -531,9 +575,80 @@ function start(world: SiteData): void {
   byId("zoom-in").addEventListener("click", () => canvas.zoomBy(2));
   byId("zoom-out").addEventListener("click", () => canvas.zoomBy(0.5));
   byId("zoom-reset").addEventListener("click", () => {
+    if (state.fit !== null) update({ fit: null });
     if (state.map === "population") canvas.resetFlat();
     else void canvas.flyTo(worldView(canvas.size));
   });
+
+  // ---- Stories (ADR 0037) ----
+
+  const storiesButton = byId("open-stories");
+  const storiesMenu = byId("stories-menu");
+  const toggleStories = (open: boolean) => {
+    storiesMenu.hidden = !open;
+    storiesButton.setAttribute("aria-expanded", String(open));
+  };
+  storiesButton.addEventListener("click", () => toggleStories(storiesMenu.hidden === true));
+  document.addEventListener("pointerdown", (event) => {
+    if (!storiesMenu.hidden && !(event.target as Element).closest(".stories")) toggleStories(false);
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && pinned !== null && storiesMenu.hidden) pin(null);
+    if (event.key === "Escape" && !storiesMenu.hidden) {
+      toggleStories(false);
+      storiesButton.focus();
+    }
+  });
+  byId("fit-reset").addEventListener("click", () => update({ fit: null }));
+
+  /** Show a story: its years and map, its colours, and a flight to its region. */
+  function playStory(story: Story): void {
+    stopPlaying();
+    toggleStories(false);
+    hovered = null;
+    const focus: Scope = story.fit === "europe" ? "europe" : story.fit === "italy" || story.fit === "south" ? "italy" : "world";
+    update({ base: story.base, comparison: story.comparison, map: story.map, fit: story.fit, focus });
+    if (story.map === "population") {
+      canvas.resetFlat();
+      return;
+    }
+    const target = story.fit === null ? worldView(canvas.size) : boxView(FIT_REGIONS[story.fit].box, canvas.size);
+    storyFlight = true;
+    void canvas.flyTo(target).then(() => {
+      storyFlight = false;
+    });
+  }
+
+  /** The stories menu in the current language, with the story on screen marked. */
+  function showStories(): void {
+    const shown = currentStory(state);
+    const items = STORIES.map((story) => {
+      const item = document.createElement("li");
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "story";
+      button.setAttribute("aria-pressed", String(story === shown));
+      const title = document.createElement("strong");
+      title.textContent = t(state.lang, `story_${story.id}` as StringKey);
+      const period = document.createElement("span");
+      period.className = "story-period";
+      period.textContent = `${story.base}–${story.comparison}`;
+      const dek = document.createElement("span");
+      dek.className = "story-dek";
+      dek.textContent = t(state.lang, `story_${story.id}_dek` as StringKey);
+      button.append(title, period, dek);
+      button.addEventListener("click", () => playStory(story));
+      item.append(button);
+      return item;
+    });
+    byId("stories-list").replaceChildren(...items);
+    storiesButton.classList.toggle("active", shown !== null);
+    const note = byId("fit-note");
+    note.hidden = state.fit === null;
+    if (state.fit !== null) {
+      byId("fit-text").textContent = t(state.lang, "fit_note", { place: t(state.lang, `fit_${state.fit}` as StringKey) });
+    }
+  }
 
   const about = byId<HTMLDialogElement>("about");
   byId("open-about").addEventListener("click", () => {
