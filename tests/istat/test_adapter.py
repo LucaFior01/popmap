@@ -3,7 +3,9 @@
 Two reference municipalities in UTS 201 (Torino), region 01. Municipality
 001099 was merged into 001002, a new code, on 1 January 2021; POSAS 2021
 already includes that merger, as POSAS 2023 really does. The census table
-is on the reconstruction's list, like ISTAT's (ADR 0014).
+is on the reconstruction's list, like ISTAT's (ADR 0014); the 1982-2001
+reconstructions are on the lists of 1991 and 2001, which here hold the
+same two municipalities (ADR 0016).
 """
 
 import json
@@ -17,7 +19,7 @@ from popmap import fetch_boundaries as step2
 from popmap import fetch_population as step1
 from popmap.corrections import CORRECTIONS_TABLE
 from popmap.harmonise import harmonise, harmonise_adapter
-from popmap.istat import census
+from popmap.istat import census, intercensal
 from popmap.istat.adapter import IstatAdapter
 from popmap.istat.boundaries import read_boundaries
 from popmap.raw_cache import DownloadRecord, store
@@ -96,15 +98,40 @@ def interim(tmp_path: Path) -> Path:
         url=census.census_url(), retrieved_at="now", size_bytes=1, sha256="0" * 64
     )
     census.write_census(census_table, census_record, census_dir(folder))
+    write_intercensal(intercensal_dir(folder))
     return folder
+
+
+def write_intercensal(folder: Path) -> None:
+    """Both reconstructions for 001001 and 001099, 2000 and 500 people every year."""
+    sources = []
+    for period in intercensal.PERIODS:
+        table = pd.DataFrame(
+            {
+                "municipality_code": ["001001", "001099"] * len(period.years),
+                "year": [year for year in period.years for _ in range(2)],
+                "population": [2000, 500] * len(period.years),
+            }
+        )
+        intercensal.write_period(table, period, folder)
+        record = {"url": f"https://x/{period.name}", "retrieved_at": "now", "size_bytes": 1}
+        sources.append({"period": period.name, "download": record | {"sha256": "0" * 64}})
+    (folder / intercensal.SOURCE_FILE).write_text(json.dumps({"periods": sources}))
 
 
 def census_dir(interim: Path) -> Path:
     return interim.parent / "census"
 
 
+def intercensal_dir(interim: Path) -> Path:
+    return interim.parent / "intercensal"
+
+
 def make_adapter(interim: Path) -> IstatAdapter:
-    return IstatAdapter(interim, census_dir(interim))
+    return IstatAdapter(interim, census_dir(interim), intercensal_dir(interim))
+
+
+CENSUSES_ON_MAP = {year: date for year, date in census.CENSUS_DATES.items() if year < 1982}
 
 
 def test_population_uses_reconstruction_before_posas_and_finds_each_list(interim):
@@ -115,7 +142,15 @@ def test_population_uses_reconstruction_before_posas_and_finds_each_list(interim
     assert by_date.to_dict(orient="index") == {
         **{
             date: {"series": "census", "list_date": "2019-12-31"}
-            for date in census.CENSUS_DATES.values()
+            for date in CENSUSES_ON_MAP.values()
+        },
+        **{
+            f"{year}-01-01": {"series": "reconstruction", "list_date": "1991-10-20"}
+            for year in range(1982, 1992)
+        },
+        **{
+            f"{year}-01-01": {"series": "reconstruction", "list_date": "2001-10-14"}
+            for year in range(1992, 2002)
         },
         "2018-01-01": {"series": "reconstruction", "list_date": "2019-12-31"},
         "2019-01-01": {"series": "posas", "list_date": "2018-12-31"},
@@ -135,7 +170,7 @@ def test_harmonised_table_conserves_people_at_every_level(interim):
     table = harmonise_adapter(make_adapter(interim))
     totals = table.groupby(["year", "level"])["population"].sum().unstack()
     assert (totals.nunique(axis=1) == 1).all()
-    assert list(totals["country"]) == [2500] * len(census.CENSUS_DATES) + [3000, 3000, 3000]
+    assert list(totals["country"]) == [2500] * (len(CENSUSES_ON_MAP) + 20) + [3000, 3000, 3000]
     census_1951 = table[(table["level"] == "country") & (table["year"] == 1951)]
     assert census_1951["ref_date"].item() == "1951-11-04"
     merged = table[(table["code"] == "001002") & (table["year"] == 2019)]
@@ -187,6 +222,29 @@ def test_metadata_lists_sources_and_downloads(interim):
     assert metadata.reference_version == "2026-01-01"
     assert metadata.nuts_version == "2024"
     urls = [d.url for d in metadata.downloads]
-    assert urls == ["https://x/Limiti01012026_g.zip", census.census_url()]
-    assert [b["before"] for b in metadata.breaks] == [2001, 2018]
+    assert urls == [
+        "https://x/Limiti01012026_g.zip",
+        census.census_url(),
+        "https://x/1982-1991",
+        "https://x/1992-2001",
+    ]
+    assert [b["before"] for b in metadata.breaks] == [1981, 1991, 2018]
     assert json.dumps(metadata.sources)  # serialisable for the manifest
+
+
+def test_a_reconstruction_on_another_list_is_refused(interim):
+    folder = intercensal_dir(interim)
+    period = intercensal.PERIOD_1992_2001
+    table = intercensal.read_period(period, folder)
+    table.loc[table["municipality_code"] == "001099", "municipality_code"] = "001002"
+    intercensal.write_period(table, period, folder)
+    with pytest.raises(intercensal.IntercensalFormatError, match="001002"):
+        make_adapter(interim).population()
+
+
+def test_census_observations_can_keep_every_census_for_validation(interim):
+    adapter = make_adapter(interim)
+    every = adapter.census_observations()
+    assert set(every["ref_date"]) == set(census.CENSUS_DATES.values())
+    early = adapter.census_observations(before=1982)
+    assert set(early["ref_date"]) == set(CENSUSES_ON_MAP.values())

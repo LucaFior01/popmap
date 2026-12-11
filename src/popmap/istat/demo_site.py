@@ -14,6 +14,9 @@ Two pages matter (checked 4 December 2026):
 - `app/?i=RIC`: the 2002-2019 intercensal reconstruction. It links two
   all-municipality files with the same numbers; ADR 0007 picks
   `PopolazioneEta-SingolaArea-Comuni.zip`, one small CSV per municipality.
+- `tavole/?t=ricostruzione82`: the 1982-1991 reconstruction (checked
+  11 December 2026). It links one zip per province of the time and one,
+  `RICOSTRUZIONE_1982_1991_TUTTO.zip`, with all of them (ADR 0016).
 
 A third page (checked 11 December 2026) gives the demographic balance that
 separates census and registry corrections from births, deaths and moves
@@ -34,6 +37,7 @@ from urllib.parse import urlencode, urljoin
 # Entry pages. These are the site's public addresses, not file locations.
 POS_PAGE_URL = "https://demo.istat.it/app/?i=POS"
 RIC_PAGE_URL = "https://demo.istat.it/app/?i=RIC"
+RIC82_PAGE_URL = "https://demo.istat.it/tavole/?t=ricostruzione82"
 BALANCE_PAGE_URL = "https://demo.istat.it/app/?i=P02"
 
 # The id of the year drop-down on the POS page.
@@ -41,6 +45,7 @@ YEAR_SELECT_ID = "a0"
 
 POSAS_MUNICIPAL_FILE = re.compile(r"POSAS_(\d{4})_it_Comuni\.zip$")
 RECONSTRUCTION_MUNICIPAL_FILE = re.compile(r"PopolazioneEta-SingolaArea-Comuni\.zip$")
+RECONSTRUCTION_1982_FILE = re.compile(r"RICOSTRUZIONE_1982_1991_TUTTO\.zip$")
 BALANCE_MUNICIPAL_FILE = re.compile(r"P2_(\d{4})_it_Comuni\.zip$")
 
 
@@ -136,6 +141,13 @@ def reconstruction_municipal_url(ric_html: str) -> str:
     """Return the URL of the all-municipality 2002-2019 reconstruction file (ADR 0007)."""
     return _single_link(
         ric_html, RIC_PAGE_URL, RECONSTRUCTION_MUNICIPAL_FILE, "the municipal reconstruction file"
+    )
+
+
+def reconstruction_1982_url(page_html: str) -> str:
+    """Return the URL of the whole-of-Italy 1982-1991 reconstruction file (ADR 0016)."""
+    return _single_link(
+        page_html, RIC82_PAGE_URL, RECONSTRUCTION_1982_FILE, "the 1982-1991 reconstruction file"
     )
 
 

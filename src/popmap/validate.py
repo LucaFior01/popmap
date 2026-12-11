@@ -6,9 +6,11 @@ Checks on the real data, each reported with its details:
   to Italy (SPEC section 9).
 - `reconstruction_overlap`: where the reconstruction and POSAS both have a
   year (2019), they are equal for every reference municipality (SPEC 5.1).
-- `census_join`: every province's 1 January 2002 is within 1% of its 2001
-  census, 2.5 months earlier (ADR 0015). A bigger gap would mean the census
-  table landed on the wrong municipalities.
+- `census_join`: every province's census count of 1981, 1991 and 2001 is
+  close to its figure for 1 January of the next year, 2 to 3 months later
+  (ADRs 0015, 0016): within 1%, or 3% after 1981, where ISTAT's 1982-1991
+  reconstruction starts up to 2.3% from the census (Lodi). A bigger gap
+  would mean a table landed on the wrong municipalities.
 - `balance_join`: ISTAT's demographic balance of each year ends, in every
   province, on the population of the next 1 January (ADR 0036). Otherwise
   its census and registry corrections would be attached to the wrong
@@ -48,8 +50,8 @@ from popmap.manifest import downloads_to_json
 from popmap.raw_cache import store, utc_now_iso
 
 EUROSTAT_TOLERANCE = 0.001  # 0.1% per unit and year, ADR 0003
-CENSUS_JOIN_TOLERANCE = 0.01  # 1% between the 2001 census and 1 January 2002, ADR 0015
-LAST_CENSUS_YEAR, FIRST_YEARLY_YEAR = 2001, 2002
+# Census year -> largest change allowed to 1 January of the next year (ADRs 0015, 0016).
+CENSUS_JOIN_TOLERANCE = {1981: 0.03, 1991: 0.01, 2001: 0.01}
 FIRST_EUROSTAT_YEAR = 2002  # complete for Italy from 2002 (ADR 0003)
 SARDINIA = "20"  # ISTAT region code
 REPORT = "validation_report.json"  # the name the export step reads (export.REPORT)
@@ -131,31 +133,53 @@ def check_overlap(overlap: pd.DataFrame) -> CheckResult:
     )
 
 
-def check_census_join(table: pd.DataFrame) -> CheckResult:
-    """Each province's 1 January 2002 is close to its 2001 census (2.5 months apart)."""
-    provinces = table[table["level"] == "province"]
-    wide = provinces.pivot(index="code", columns="year", values="population")
-    if not {LAST_CENSUS_YEAR, FIRST_YEARLY_YEAR} <= set(wide.columns):
-        # Only small test tables lack one of the two years; the real data has both.
-        return CheckResult("census_join", True, "not applicable: no 2001 and 2002 to compare")
-    change = wide[FIRST_YEARLY_YEAR] / wide[LAST_CENSUS_YEAR] - 1
-    wrong = change[change.abs() > CENSUS_JOIN_TOLERANCE]
-    details = [
-        {
-            "code": code,
-            "census_2001": int(wide.loc[code, LAST_CENSUS_YEAR]),
-            "january_2002": int(wide.loc[code, FIRST_YEARLY_YEAR]),
-        }
-        for code in wrong.index
-    ]
+def check_census_join(table: pd.DataFrame, census_table: pd.DataFrame) -> CheckResult:
+    """Each province's census count is close to its 1 January figure a few months later.
+
+    `table` is the harmonised table, `census_table` the census years
+    harmonised the same way, including those the map leaves out (ADR 0016).
+    """
+
+    def by_province(frame: pd.DataFrame) -> pd.DataFrame:
+        provinces = frame[frame["level"] == "province"]
+        return provinces.pivot(index="code", columns="year", values="population")
+
+    yearly, counted = by_province(table), by_province(census_table)
+    details: list[dict[str, Any]] = []
+    largest: dict[int, float] = {}
+    for census_year, tolerance in CENSUS_JOIN_TOLERANCE.items():
+        if census_year not in counted.columns or census_year + 1 not in yearly.columns:
+            continue  # only small test tables lack a year; the real data has them all
+        change = yearly[census_year + 1] / counted[census_year] - 1
+        largest[census_year] = float(change.abs().max())
+        details += [
+            {
+                "code": code,
+                "census": census_year,
+                "census_count": int(counted.loc[code, census_year]),
+                "january_next_year": int(yearly.loc[code, census_year + 1]),
+                "tolerance": tolerance,
+            }
+            for code in change.index[change.abs() > tolerance]
+        ]
+    if not largest:
+        return CheckResult(
+            "census_join", True, "not applicable: no census and next year to compare"
+        )
+    summary = ", ".join(f"{year} {value:.2%}" for year, value in largest.items())
     return CheckResult(
         "census_join",
         not details,
-        f"{len(details)} of {len(change)} provinces change by more than "
-        f"{CENSUS_JOIN_TOLERANCE:.0%} from the 2001 census to 1 January 2002 "
-        f"(largest {change.abs().max():.2%})",
+        f"{len(details)} province-joins change by more than their tolerance from a census to "
+        f"1 January of the next year (largest change after each census: {summary})",
         details,
     )
+
+
+def census_on_reference(adapter: IstatAdapter, units: pd.DataFrame) -> pd.DataFrame:
+    """Every census year, harmonised like the map's figures, for `check_census_join`."""
+    reference = to_reference(adapter.census_observations(), adapter.crosswalk())
+    return aggregate(reference, units, adapter.scheme, adapter.reference_version(), adapter.levels)
 
 
 def check_balance_join(table: pd.DataFrame, ends: pd.DataFrame) -> CheckResult:
@@ -353,9 +377,14 @@ def validate(
     cache_dir: Path,
     interim_dir: Path,
     now: Callable[[], str] = utc_now_iso,
+    adapter: IstatAdapter | None = None,
 ) -> ValidationReport:
-    """Run every check, write the report, and raise `ValidationError` if any failed."""
-    adapter = IstatAdapter(interim_dir)
+    """Run every check, write the report, and raise `ValidationError` if any failed.
+
+    `adapter` defaults to one reading `interim_dir` and the tables kept in
+    the repository; tests pass one reading their own copies.
+    """
+    adapter = adapter or IstatAdapter(interim_dir)
     table = pd.read_parquet(interim_dir / HARMONISED_TABLE)
     units = adapter.units()
 
@@ -374,7 +403,7 @@ def validate(
         checks=[
             check_hierarchy(table, units),
             check_overlap(adapter.reconstruction_overlap()),
-            check_census_join(table),
+            check_census_join(table, census_on_reference(adapter, units)),
             check_balance_join(table, balance_ends(adapter, units)),
             check_nuts_nesting(units),
             check_eurostat_provinces(table, units, values, years),
