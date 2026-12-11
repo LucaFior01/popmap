@@ -24,7 +24,7 @@ import { type AppState, type Language, type MapType, type ScaleType, decodeState
 import { FIT_REGIONS, STORIES, currentStory, insideFit, type FitId, type Story } from "./stories";
 import { THEME_CHOICES, resolveTheme, storeChoice, storedChoice, watchSystemTheme, type ThemeChoice } from "./theme";
 import { Timeline, playPace } from "./timeline";
-import { colourScaleFor, layerExists, neededFrom, totalIndex, unitViews, type LayerData, type UnitView } from "./view";
+import { colourScaleFor, layerExists, neededFrom, referenceIndex, relativeReference, unitViews, type LayerData, type UnitView } from "./view";
 
 const DRAG_MS = 180; // colour change while a handle is dragged: short, so it follows the hand
 const CHANGE_MS = 500; // colour change for other settings
@@ -177,10 +177,9 @@ function start(world: SiteData): void {
   // ---- Rendering ----
 
   const nameOf = (unit: UnitView): string => unitName(state.lang, unit.layer.spec.level, unit.feature.properties);
-  const worldIndex = (): number => {
-    const layer = layers.get("world:country");
-    return layer === undefined ? Number.NaN : totalIndex(layer.table, layer.features, state.base, state.comparison);
-  };
+  /** What "relative to" compares with: Italy or the EU when in focus, else the world (ADR 0040). */
+  const reference = () => relativeReference([...layers.values()], state);
+  let drawnReference: string | undefined; // the reference the colours on screen were computed with
 
   /**
    * The place the population cartogram shows: the one in focus if its
@@ -224,19 +223,19 @@ function start(world: SiteData): void {
   function buildContent(): Content {
     const data = [...layers.values()];
     const scale = colourScaleFor(data, state, theme);
-    const worldLayer = layers.get("world:country");
+    const ref = reference();
     if (state.map === "population") {
       const file = populationFile();
       const place = cartogramPlace();
       const layer = layers.get(`${place}:${POPULATION_LEVEL[place]}`);
       if (file !== null && layer !== undefined && exists(layer.spec)) {
-        const units = unitViews(layer, state, () => false, worldLayer);
+        const units = unitViews(layer, state, () => false, ref);
         return { layers: [], scale, population: { file, base: state.base, comparison: state.comparison, units } };
       }
     }
     const shown: LayerContent[] = LAYERS.filter(exists).map((spec) => {
       const layer = layers.get(spec.id) as LayerData;
-      return { spec, units: unitViews(layer, state, exists, worldLayer) };
+      return { spec, units: unitViews(layer, state, exists, ref) };
     });
     return { layers: shown, scale, population: null };
   }
@@ -339,7 +338,7 @@ function start(world: SiteData): void {
     // its card (saying "no data") when the period has no provincial figures.
     const layer = layers.get(layerId ?? "");
     if (layer === undefined) return null;
-    return unitViews(layer, state, exists, layers.get("world:country")).find((u) => u.unitId === unitId) ?? null;
+    return unitViews(layer, state, exists, reference()).find((u) => u.unitId === unitId) ?? null;
   }
 
   function showCard(): void {
@@ -360,7 +359,8 @@ function start(world: SiteData): void {
       state,
       name: nameOf(unit),
       breaks: scopes.get(unit.layer.spec.scope)?.population.breaks ?? [],
-      worldIndex: worldIndex(),
+      reference: reference()?.name ?? "world",
+      referenceIndex: referenceIndex(reference(), state),
       colour,
     });
     if (pinned !== null) {
@@ -395,6 +395,7 @@ function start(world: SiteData): void {
     relative.checked = state.relative && state.metric !== "density";
     relative.disabled = state.metric === "density";
     relative.title = state.metric === "density" ? t(state.lang, "density_relative_off") : "";
+    byId("relative-label").textContent = t(state.lang, `relative_${reference()?.name ?? "world"}`);
     byId<HTMLInputElement>("corrections").checked = state.corrections;
     for (const input of all<HTMLInputElement>("input[name=scale]")) input.checked = input.value === state.scale;
     const play = byId("play");
@@ -414,7 +415,8 @@ function start(world: SiteData): void {
       // Density looks at the comparison year alone.
       byId("period").textContent = `${t(state.lang, "metric_density")} · ${where} · ${state.comparison}`;
     } else {
-      const measure = t(state.lang, state.relative ? "legend_title_relative" : `legend_title_${state.metric}`, { year: state.base });
+      const relativeKey = `legend_title_relative_${reference()?.name ?? "world"}` as const;
+      const measure = t(state.lang, state.relative ? relativeKey : `legend_title_${state.metric}`, { year: state.base });
       byId("period").textContent = `${measure} · ${where} · ${state.base}–${state.comparison}`;
     }
     for (const button of all<HTMLButtonElement>("[data-place]")) {
@@ -442,6 +444,7 @@ function start(world: SiteData): void {
     applyStaticStrings(lang);
     syncControls();
     content = buildContent();
+    drawnReference = reference()?.name;
     canvas.setContent(content, duration);
     const [low, , high] = content.scale.domain;
     const values = content.population ? content.population.units : content.layers.flatMap((l) => l.units);
@@ -449,6 +452,7 @@ function start(world: SiteData): void {
       scale: content.scale,
       metric: state.metric,
       relative: state.relative,
+      reference: reference()?.name ?? "world",
       lang,
       base: state.base,
       comparison: state.comparison,
@@ -486,6 +490,11 @@ function start(world: SiteData): void {
           update({ fit: null });
           return;
         }
+      }
+      // Zooming into Italy or Europe changes what "relative to" compares with: recolour.
+      if (state.relative && state.metric !== "density" && reference()?.name !== drawnReference) {
+        render(CHANGE_MS);
+        return;
       }
       showPlace();
       showNotes();
@@ -703,7 +712,8 @@ function start(world: SiteData): void {
   });
   byId("close-about").addEventListener("click", () => about.close());
   byId("download-csv").addEventListener("click", () => {
-    const table = tableCsv(unitsOnScreen(), state, nameOf, worldIndex());
+    const ref = reference();
+    const table = tableCsv(unitsOnScreen(), state, nameOf, ref?.name ?? "world", referenceIndex(ref, state));
     downloadCsv(table, `popmap_${state.base}_${state.comparison}.csv`);
   });
 

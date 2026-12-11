@@ -10,13 +10,14 @@ import { formatMetric } from "./format";
 import { dateLabel, formatInteger, t, type StringKey } from "./i18n";
 import { index, metricValue, relativeIndex, spansBreak, type MetricName } from "./metrics";
 import type { AppState } from "./state";
-import { hasBreak, periodPopulations, type UnitView } from "./view";
+import { hasBreak, periodPopulations, type ReferenceName, type UnitView } from "./view";
 
 export interface CardContext {
   state: AppState;
   name: string;
   breaks: BreakNote[]; // the unit's source's series breaks
-  worldIndex: number; // for "relative to the world"
+  reference: ReferenceName; // what "relative to" compares with (ADR 0040)
+  referenceIndex: number; // its index over the period
   colour: string; // the unit's colour on the map
 }
 
@@ -100,7 +101,7 @@ export function cardContent(unit: UnitView, context: CardContext): HTMLElement[]
   const headlineNote = element(
     "p",
     "card-value-label",
-    t(lang, state.relative && metric !== "density" ? "card_measure_relative" : "card_measure", {
+    t(lang, state.relative && metric !== "density" ? `card_measure_relative_${context.reference}` : "card_measure", {
       measure: t(lang, `metric_${metric}` as StringKey).toLowerCase(),
     }),
   );
@@ -130,9 +131,9 @@ export function cardContent(unit: UnitView, context: CardContext): HTMLElement[]
     const label = (key: StringKey) => (excluded ? t(lang, "excluding_corrections", { measure: t(lang, key) }) : t(lang, key));
     list.append(row(label("absolute_change"), value("absolute")), row(label("percent_change"), value("percent")));
     if (metric !== "rate") list.append(row(t(lang, "rate"), value("rate")));
-    if (state.relative && Number.isFinite(context.worldIndex)) {
-      const relative = relativeIndex(index(unit.pBase, unit.pComparison), context.worldIndex);
-      list.append(row(t(lang, "relative_index"), formatMetric(lang, "index", relative)));
+    if (state.relative && Number.isFinite(context.referenceIndex)) {
+      const relative = relativeIndex(index(pB, pT), context.referenceIndex);
+      list.append(row(t(lang, `relative_index_${context.reference}`), formatMetric(lang, "index", relative)));
     }
   }
 
