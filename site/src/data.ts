@@ -23,6 +23,9 @@ export interface UnitRecord {
   level: string;
   values: (number | null)[]; // null: no figure for that observation
   flags?: Record<string, string[]>; // this unit's own flags, keyed by observation position
+  // ISTAT's census and registry corrections made since the first observation,
+  // at each observation (ADR 0036); missing where they are all zero or unknown.
+  corrections?: number[];
 }
 
 export interface BreakNote extends SeriesBreak {
@@ -130,6 +133,22 @@ export class PopulationTable {
     return this.years.filter(
       (year) => year > low && year <= high && this.flags(unitId, year).includes("break"),
     );
+  }
+
+  /** True if the source reports census and registry corrections (ISTAT, ADR 0036). */
+  get hasCorrections(): boolean {
+    return this.file.units.some((unit) => unit.corrections !== undefined);
+  }
+
+  /**
+   * The census and registry corrections a unit's figures took between two
+   * years, in either order (ADR 0036): 0 where the source reports none.
+   */
+  correctionsBetween(unitId: string, a: number, b: number): number {
+    const corrections = this.units.get(unitId)?.corrections;
+    const [i, j] = [this.position.get(Math.min(a, b)), this.position.get(Math.max(a, b))];
+    if (corrections === undefined || i === undefined || j === undefined) return 0;
+    return (corrections[j] ?? 0) - (corrections[i] ?? 0);
   }
 
   /** Years whose observation carries `flag` for every unit (estimate, projection). */
