@@ -128,7 +128,7 @@ The site is in `site/`, written in TypeScript (JavaScript with type checks). Sta
 
 **`site/src/stories.ts`.** The stories in the dock's menu (ADR 0037): each is a period, a map type and a region. A region (`FIT_REGIONS`) has a box the map flies to and a rule that picks its units by source and code (the South by ISTAT region code, Africa by ISO code), because a box alone would put the Gulf into Africa. `currentStory` says which story the settings are showing, so the menu can mark it without a separate "story" setting.
 
-**`site/src/colour.ts`.** The lopsided purple–orange scale (ADR 0030). `colourDomain` gives each side of "no change" its own reach: the largest change on that side, unless it is more than twice the side's 98th percentile (`sideExtent`, ADR 0025), and never less than a tenth of the other side. `colourScale` interpolates each side in Lab space from a neutral colour that suits the light or the dark theme, or cuts each side into four classes.
+**`site/src/colour.ts`.** The lopsided purple–orange scale (ADR 0030). `colourDomain` gives each side of "no change" its own reach: the largest change on that side, unless it is more than twice the side's 98th percentile (`sideExtent`, ADR 0025), and never less than a tenth of the other side. `colourScale` follows the square root of each side's share (`ramp`, ADR 0038), so a few extreme places don't leave everyone else pale, and interpolates each side in Lab space from a neutral colour that suits the light or the dark theme, or cuts each side into four classes.
 
 **`site/src/theme.ts`.** Light, dark or the system's choice (ADR 0031), kept in `localStorage`, with a listener for when the system switches.
 
