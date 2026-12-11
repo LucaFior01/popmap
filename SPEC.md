@@ -1,6 +1,6 @@
 # Italian population change map: specification
 
-Version 1.7, 11 December 2026. Written for Claude Code. Read the whole file before writing any code.
+Version 1.8, 11 December 2026. Written for Claude Code. Read the whole file before writing any code.
 
 Changes in 1.1, after the data-source checks recorded in ADRs 0001–0005: population now comes from ISTAT bulk files, with SDMX as a cross-check (section 5.1). Sardinia's reform took effect on 1 January 2026, giving 110 provinces (section 4.2). The reference municipality list comes from SITUAS at a fixed date (section 4.1).
 
@@ -15,6 +15,8 @@ Changes in 1.5: the three maps are joined by zoom: zooming into Europe on the wo
 Changes in 1.6: the contiguous cartogram stretch goal is built as a third map type, the population cartogram: area is population in the comparison year, precomputed for every year (section 8.3, ADR 0028).
 
 Changes in 1.7: the three scopes become layers of one continuous map, drawn on a canvas with an adaptive projection, whose detail fades in as you zoom (section 4.5, ADR 0029; supersedes ADR 0026). The colour scale is lopsided, shared by every layer, and the growth rate is the default measure (section 8.2, ADR 0030). The page is a full-bleed map with light, dark and system themes and an embed mode (section 8.7, ADR 0031).
+
+Changes in 1.8: the non-contiguous change cartogram is removed; the population cartogram is the only cartogram (section 8.3, ADR 0032; supersedes ADR 0012) It opens on the world, and a place without figures for the period falls back to a wider one (ADR 0033).
 
 ## 0. How to work on this repo
 
@@ -34,11 +36,11 @@ The owner (Luca) will study this code module by module after you write it. He is
 A public, bilingual (English and Italian) interactive web map of how resident population changed between a base year and a comparison year, for Italian regions and provinces. Two views:
 
 1. **Choropleth.** Each unit coloured by its change since the base year.
-2. **Cartogram.** Each unit drawn at its true shape in the base year, then inflated or deflated in proportion to its population change as the comparison year moves.
+2. **Cartogram.** Each unit's area in proportion to its population in the comparison year, neighbours attached (since 1.6; until 1.8 this was a non-contiguous cartogram scaled by change, see ADR 0032).
 
 The user drags a comparison-year slider and the map updates smoothly.
 
-Since version 1.3 the same two views also exist for the world by country and for Europe by NUTS region (section 4.5). Since version 1.6 there is a third, a contiguous population cartogram (section 8.3).
+Since version 1.3 the same two views also exist for the world by country and for Europe by NUTS region (section 4.5).
 
 The proof of concept (PoC) covers 2002 to the latest available year. The architecture must allow two later extensions: Italian census years back to 1861, and other EU countries. Neither is built now, but both shape the design (sections 4 and 10).
 
@@ -199,18 +201,9 @@ Scheduled run: GitHub Actions, monthly. A new release is a new yearly bulk file 
 
 ### 8.3 Cartogram
 
-**Definition.** When the comparison year equals the base year, every unit is drawn at its true shape. As the comparison year moves, each unit's area becomes (true area) × P_t / P_b. Growth inflates the shape, decline deflates it.
+The non-contiguous change cartogram that the PoC built here (ADR 0012) was removed in 1.8 (ADR 0032).
 
-**PoC implementation: non-contiguous cartogram.** Each unit is scaled about its centroid by the linear factor sqrt(P_t / P_b). This is computed in the browser per frame, with `d3-transition`, so slider drags stay smooth.
-
-- Draw each unit's true base-year outline as a thin ghost line behind the scaled shape, so small changes show as a visible gap or overhang.
-- Fill the scaled shape with the same unit's choropleth colour, so size and colour say the same thing.
-- Overlaps: draw units in order of decreasing scale factor, so shrinking units sit on top. Slight fill transparency.
-- Use the area centroid computed in UTM 32N in the pipeline and exported as a property, not the screen bounding-box centre.
-
-Write an ADR explaining why the PoC is non-contiguous: both years are free choices, so precomputing every (base, comparison) pair is expensive, and a contiguous cartogram is too slow to compute live for smooth dragging.
-
-**Population cartogram (built in 1.6, ADR 0028).** A third map type, contiguous, in the style of Worldmapper: each unit's area is its population in the comparison year, so neighbours stay attached and the map is distorted rather than overlapping. It uses the flow-based method of Gastner, Seguy and More (2018), precomputed in the pipeline (step 7) for every year of every scope and level, so any pair of years is two precomputed maps. The base year sets the colour (the chosen measure, as on the choropleth) and dashed outlines of the base year's own cartogram. Changing the comparison year morphs the shapes. Places are no longer at their geographic position, so this map type shows one scope at a time, picked with the World / Europe / Italy buttons, and pans and zooms as a flat picture (ADR 0029).
+**Population cartogram (built in 1.6, ADR 0028).** The second map type, contiguous, in the style of Worldmapper: each unit's area is its population in the comparison year, so neighbours stay attached and the map is distorted rather than overlapping. It uses the flow-based method of Gastner, Seguy and More (2018), precomputed in the pipeline (step 7) for every year of every scope and level, so any pair of years is two precomputed maps. The base year sets the colour (the chosen measure, as on the choropleth) and dashed outlines of the base year's own cartogram. Changing the comparison year morphs the shapes. Places are no longer at their geographic position, so this map type shows one scope at a time, picked with the World / Europe / Italy buttons, and pans and zooms as a flat picture (ADR 0029). Clicking it opens the world; Europe and Italy are picked with the place buttons, and a place without figures for both years falls back to the nearest wider one, with a note (ADR 0033).
 
 ### 8.4 Tooltip
 
@@ -252,7 +245,7 @@ Python:
 TypeScript:
 
 - Metric functions match the Python results on shared fixtures.
-- Cartogram: scaled polygon area divided by true area equals P_t / P_b within tolerance, and ranking units by area change gives the same order as ranking by index.
+- Cartogram (ADR 0028): an even density moves no point, and a small map's areas reach their population shares within tolerance. (The change cartogram's area test went with it, ADR 0032.)
 - URL state round-trips (encode then decode returns the same state).
 - Every interface string key exists in both languages.
 

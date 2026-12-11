@@ -1,9 +1,8 @@
-// What the map shows for one state: every unit's populations, measure and
-// cartogram scale factor, layer by layer, plus the one colour scale they
+// What the map shows for one state: every unit's populations and measure,
+// layer by layer, plus the one colour scale they
 // share (ADRs 0029, 0030). Pure functions of the data and the state, so the
 // drawing code only draws.
 
-import { scaleFactor } from "./cartogram";
 import { colourDomain, colourScale, type ColourScale, type Theme } from "./colour";
 import type { PopulationTable, UnitFeature } from "./data";
 import { coversPeriod, replacedByItaly, type LayerSpec } from "./layers";
@@ -25,7 +24,6 @@ export interface UnitView {
   pBase: number; // NaN where the source has no figure
   pComparison: number;
   value: number; // the selected measure (NaN where undefined or without data)
-  factor: number; // cartogram linear scale factor, sqrt(P_t / P_b); 1 without data
   hasData: boolean;
 }
 
@@ -164,7 +162,6 @@ export function unitViews(
       pBase: pBase ?? Number.NaN,
       pComparison: pComparison ?? Number.NaN,
       value: valueOf(layer.table, state, unitId, state.comparison, total),
-      factor: hasData ? scaleFactor(pBase, pComparison) : 1,
       hasData,
     };
   });

@@ -8,7 +8,6 @@
   "pause": "Pause",
   "map_type": "Map type",
   "map_choropleth": "Map",
-  "map_cartogram": "Change",
   "metric": "Measure",
   "metric_index": "Index (base = 100)",
   "metric_percent": "% change",
@@ -38,7 +37,6 @@
   "legend_growth": "Growing",
   "legend_relative_decline": "Below the world",
   "legend_relative_growth": "Above the world",
-  "cartogram_note": "Each area is drawn in proportion to its population change since the base year. Thin outlines show the true shapes.",
   "zoom_in": "Zoom in",
   "zoom_out": "Zoom out",
   "zoom_reset": "Whole world",
@@ -92,7 +90,6 @@
   "settings": "Settings",
   "years": "Years",
   "map_choropleth_hint": "Each place coloured by its change",
-  "map_cartogram_hint": "Each place resized by its change since the base year",
   "map_population_hint": "Each place sized by its population (cartogram)",
   "legend_title_rate": "Average change per year",
   "legend_title_percent": "Change over the period",
@@ -112,5 +109,6 @@
   "csv_layer": "layer",
   "about_section": "{place}",
   "about_how": "How the map works",
-  "about_how_value": "One map shows three sources. The world's countries come from the UN; zooming into Europe, Eurostat's NUTS regions fade in, and zooming into Italy, ISTAT's regions and provinces. A source appears only if it has figures for both chosen years. Colours show the average change per year by default, on a scale whose two sides each reach their own extreme, so the legend's middle is not always centred."
+  "about_how_value": "One map shows three sources. The world's countries come from the UN; zooming into Europe, Eurostat's NUTS regions fade in, and zooming into Italy, ISTAT's regions and provinces. A source appears only if it has figures for both chosen years. Colours show the average change per year by default, on a scale whose two sides each reach their own extreme, so the legend's middle is not always centred.",
+  "population_wider": "{place} has no figures for both of these years, so the cartogram shows {shown} instead."
 }

@@ -10,9 +10,9 @@ import type { ColourMetric } from "./metrics";
 import type { GeoView } from "./projection";
 import { SCOPES, type Scope } from "./scope";
 
-// "cartogram" scales each unit by its change (ADR 0012); "population" is the
-// contiguous cartogram whose areas are populations (ADR 0028).
-export type MapType = "choropleth" | "cartogram" | "population";
+// "population" is the contiguous cartogram whose areas are populations
+// (ADR 0028). The non-contiguous "cartogram" of ADR 0012 was removed (ADR 0032).
+export type MapType = "choropleth" | "population";
 export type ScaleType = "continuous" | "classed";
 export type Language = "en" | "it";
 
@@ -28,13 +28,21 @@ export interface AppState {
   view: GeoView | null; // null: fitted to `focus`
 }
 
-const MAPS: readonly MapType[] = ["choropleth", "cartogram", "population"];
+const MAPS: readonly MapType[] = ["choropleth", "population"];
 const METRICS: readonly ColourMetric[] = ["rate", "percent", "index"];
 const SCALES: readonly ScaleType[] = ["continuous", "classed"];
 const LANGUAGES: readonly Language[] = ["en", "it"];
 
 /** The period a first visit shows: the longest one every layer has (ADR 0029). */
 export const DEFAULT_PERIOD: [number, number] = [2014, 2025];
+
+/**
+ * A link made while the change cartogram existed (`map=cartogram`) opens the
+ * population cartogram, the nearest map still on offer (ADR 0032).
+ */
+function legacyMap(value: string | null): string | null {
+  return value === "cartogram" ? "population" : value;
+}
 
 /** The view shown to someone arriving without a query string. */
 export function defaultState(years: readonly number[], lang: Language): AppState {
@@ -103,7 +111,7 @@ export function decodeState(query: string, years: readonly number[], defaults: A
   return {
     base: year(params.get("b"), years, defaults.base),
     comparison: year(params.get("t"), years, defaults.comparison),
-    map: pick(params.get("map"), MAPS, defaults.map),
+    map: pick(legacyMap(params.get("map")), MAPS, defaults.map),
     metric: pick(params.get("metric"), METRICS, defaults.metric),
     relative: params.has("rel") ? params.get("rel") === "1" : defaults.relative,
     scale: pick(params.get("scale"), SCALES, defaults.scale),

@@ -17,7 +17,7 @@ Status values: **Proposed** (written, waiting for the owner's agreement), **Acce
 | [0009](0009-boundary-area-tolerance.md) | Boundary layer check: area tolerance 0.2% | Accepted |
 | [0010](0010-eurostat-check-boundary-transfers.md) | Eurostat check: transfers between provinces that Eurostat does not back-cast | Accepted |
 | [0011](0011-export-files-and-simplification.md) | Site data files and TopoJSON simplification (15%) | Accepted |
-| [0012](0012-non-contiguous-cartogram.md) | Cartogram: non-contiguous, scaled about each unit's centroid | Accepted |
+| [0012](0012-non-contiguous-cartogram.md) | Cartogram: non-contiguous, scaled about each unit's centroid | Superseded by 0032 |
 | [0013](0013-front-end-design.md) | Front end: plain TypeScript and D3, colour scale, "relative to Italy" | Accepted |
 | [0014](0014-census-history-source.md) | History before 2002: ISTAT's census series on today's boundaries, kept in the repository | Accepted |
 | [0015](0015-census-dates-and-slider.md) | Census years on the map: exact dates, a snapping slider, no interpolation | Accepted |
@@ -34,5 +34,7 @@ Status values: **Proposed** (written, waiting for the owner's agreement), **Acce
 | [0029](0029-one-continuous-map.md) | One continuous map: detail layers that fade in, on an adaptive projection | Accepted |
 | [0030](0030-colour-by-growth-rate-asymmetric-scale.md) | Colour: annualised growth rate by default, a lopsided diverging scale, one scale for every layer | Accepted |
 | [0031](0031-visual-design-themes-embedding.md) | Visual design: full-bleed map, type pairing, light/dark/system themes, embed mode | Accepted |
+| [0032](0032-remove-change-cartogram.md) | Remove the non-contiguous change cartogram | Accepted |
+| [0033](0033-cartogram-opens-on-world.md) | The population cartogram opens on the world, and falls back to a wider place | Accepted |
 
 All facts about external sources in these records were checked against the live sources on 3 December 2026. The raw responses were kept outside the repository; the queries are given in full so they can be re-run.
