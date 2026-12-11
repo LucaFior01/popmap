@@ -142,7 +142,7 @@
   "excluding_corrections": "{measure}, without corrections",
   "card_excluding_corrections": "Without ISTAT's census and registry corrections: births, deaths and moves only.",
   "corrections_note": "Italy's change leaves out ISTAT's census and registry corrections (from 2019), so it counts births, deaths and moves only. Other places are as published.",
-  "unit_break_warning_italy": "ISTAT's census and registry corrections changed this area by 1% or more in one year of this period (the year to 1 January {years}).",
+  "unit_break_warning_italy": "ISTAT's census and registry corrections changed this area by 1% or more in a year (in the year to 1 January {years}).",
   "break_dots_note": "Dotted areas have a break in their series within the period: part of the change is a revision of the count, not people.",
   "legend_break": "series break"
 }
