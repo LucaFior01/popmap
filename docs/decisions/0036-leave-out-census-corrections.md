@@ -1,6 +1,6 @@
 # 0036. Italy: an option to leave ISTAT's census and registry corrections out of the change
 
-Status: Proposed (11 December 2026). The owner chose this (option B of the data-comparability review) on 11 December 2026.
+Status: Accepted (11 December 2026). Accepted with the option named after ISTAT's own term, "statistical adjustments". The owner chose this (option B of the data-comparability review) on 11 December 2026.
 
 ## Context
 
@@ -17,7 +17,7 @@ From 2019 ISTAT's population on 1 January of year Y+1 is the population on 1 Jan
 | 2023 | −16,016 | 58,997,201 | 58,971,230 |
 | 2024 | −7,281 | 58,971,230 | 58,943,464 |
 
-The file's "Aggiustamento statistico" is larger than the figure in ISTAT's census press release (−42,768 for 2020), because the file also counts the registry clean-ups that the press release puts among moves. Both are revisions of the count rather than people being born, dying or moving, so the map takes out the whole column and calls it "census and registry corrections". The file of the latest year (2025) is provisional: it has no adjustment yet, and its 31 December is computed from flows, which is also what ISTAT's estimate for 1 January 2026 is. Its correction is 0.
+The file's "Aggiustamento statistico" is larger than the figure in ISTAT's census press release (−42,768 for 2020), because the file also counts the registry clean-ups that the press release puts among moves. Both are revisions of the count rather than people being born, dying or moving, so the map takes out the whole column and calls it by ISTAT's own name, "statistical adjustments" ("aggiustamenti statistici"), so the label says exactly what is left out. Per municipality the file has only the combined column; the census part alone is published only for Italy and the regions. Not every registry clean-up is a pure error of the count: many cancellations remove people who left, often abroad, years earlier without telling the registry. That emigration really happened, but in no single year the map can attribute it to, so it is left out with the rest and the note says so. The file of the latest year (2025) is provisional: it has no adjustment yet, and its 31 December is computed from flows, which is also what ISTAT's estimate for 1 January 2026 is. Its correction is 0.
 
 ## Options considered
 
@@ -38,7 +38,7 @@ Option 2, taking the corrections off the later date.
 - `IstatAdapter.corrections()` gives each year's corrections dated on the next 1 January, on the municipality list at the end of the year. They go through the same harmonisation core as the populations, so they add up through provinces and regions the same way, and are written to `corrections_harmonised.parquet`.
 - A validation check, `balance_join`, requires every province's balance to end exactly on its population of the next 1 January. If it did not, the corrections would be attached to the wrong period.
 - `population.json` gains an optional per-unit array, `corrections`: the corrections made since the first observation, at each observation. A period's corrections are one subtraction. Units with no corrections have no array.
-- The settings panel gets "Italy: leave out census corrections" (URL `corr=1`). With it on, Italy's units use P_t − C on the map, in the colour scale and in the card; the card shows the corrections in the period as a row whenever there are any; the notes say the option is on and that other places are as published. The CSV always gives the published figures plus a `census_registry_corrections` column.
+- The settings panel gets "Italy: leave out statistical adjustments" (URL `corr=1`). With it on, Italy's units use P_t − C on the map, in the colour scale and in the card; the card shows the corrections in the period as a row whenever there are any; the notes say the option is on and that other places are as published. The CSV always gives the published figures plus a `statistical_adjustments` column.
 
 ## Consequences
 

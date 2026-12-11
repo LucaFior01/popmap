@@ -1,6 +1,6 @@
 # 0034. Say what each source counts: the UN's figures are not resident population, and the 2019 note
 
-Status: Proposed (11 December 2026). The owner asked for these fixes after the data-comparability review of 11 December 2026.
+Status: Accepted (11 December 2026). The owner asked for these fixes after the data-comparability review of 11 December 2026.
 
 ## Context
 

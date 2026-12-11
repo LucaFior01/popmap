@@ -1,6 +1,6 @@
 # 0035. Mark series breaks on the map with dots, and treat ISTAT's large census corrections as breaks
 
-Status: Proposed (11 December 2026). The owner asked for breaks to be visible on the map itself after the data-comparability review of 11 December 2026.
+Status: Accepted (11 December 2026). Accepted with the dots on the choropleth only; the cartogram shows breaks in the card and the notes. The owner asked for breaks to be visible on the map itself after the data-comparability review of 11 December 2026.
 
 ## Context
 
@@ -37,7 +37,7 @@ Which ISTAT corrections count as a break:
 Option 3 with a 1% threshold.
 
 - `corrections.mark_correction_breaks` adds the flag `break` to a unit's figure on 1 January Y+1 when the corrections of year Y come to 1% or more of its population on 1 January Y. It runs for every level, so a region is flagged on its own total, not because one of its provinces is.
-- A unit whose own series has a break within the period (`b` from Eurostat or a flagged correction from ISTAT) is drawn with small dots over its colour, on the choropleth and on the population cartogram. The legend gets a "series break" swatch and the notes a line, only when a dotted unit is on screen.
+- A unit whose own series has a break within the period (`b` from Eurostat or a flagged correction from ISTAT) is drawn with small dots over its colour on the choropleth. The legend gets a "series break" swatch and the notes a line, only when a dotted unit is on screen. The population cartogram has no dots: its shapes are often a few pixels across, and a pattern on them reads as noise (the owner disliked dotted marks there). On the cartogram a note says some areas have a break and their card gives the years, and the legend has no swatch.
 - The card's warning names the source: Eurostat's break, or ISTAT's corrections with the year.
 - Breaks that affect every unit of a source (Italy 2001/2002, 2018/2019) stay a note, not dots: dotting all of Italy would say nothing about which places are affected.
 - When the corrections are left out of the change (ADR 0036), Italy's dots disappear, because the change they warn about is no longer in the figure.

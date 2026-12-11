@@ -18,7 +18,7 @@ Changes in 1.7: the three scopes become layers of one continuous map, drawn on a
 
 Changes in 1.8: the non-contiguous change cartogram is removed; the population cartogram is the only cartogram (section 8.3, ADR 0032; supersedes ADR 0012) It opens on the world, and a place without figures for the period falls back to a wider one (ADR 0033).
 
-Changes in 1.9: the sources' figures are labelled with what they count: the UN's are mostly de facto (present) population, not resident (ADR 0034). A unit whose own series breaks within the period is dotted on the map; ISTAT's census and registry corrections of 1% or more in a year count as breaks (ADR 0035). ISTAT's yearly demographic balance is a fourth bulk download, and an option leaves its census and registry corrections out of Italy's change (section 5.1, section 6, ADR 0036).
+Changes in 1.9: the sources' figures are labelled with what they count: the UN's are mostly de facto (present) population, not resident (ADR 0034). A unit whose own series breaks within the period is dotted on the choropleth (the cartogram says it in the card); ISTAT's census and registry corrections of 1% or more in a year count as breaks (ADR 0035). ISTAT's yearly demographic balance is a fourth bulk download, and an option leaves its statistical adjustments (census and registry corrections) out of Italy's change (section 5.1, section 6, ADR 0036).
 
 ## 0. How to work on this repo
 
@@ -158,9 +158,9 @@ For base year b and comparison year t:
 
 t may be earlier than b. The metrics stay defined; label the view clearly.
 
-Break flag: if the interval between b and t spans a known series break, show a warning. A unit whose own series breaks within the interval (Eurostat's `b`, or ISTAT's census and registry corrections of at least 1% of its population in one year) is dotted on the map (ADR 0035).
+Break flag: if the interval between b and t spans a known series break, show a warning. A unit whose own series breaks within the interval (Eurostat's `b`, or ISTAT's census and registry corrections of at least 1% of its population in one year) is dotted on the choropleth; on the cartogram the card and the notes say it (ADR 0035).
 
-Without census corrections (Italy only, an option, ADR 0036): the corrections C made between the two dates are taken off the later date's population, so for b < t the index is (P_t − C) / P_b × 100, and for t < b it is P_t / (P_b − C) × 100.
+Excluding statistical adjustments (Italy only, an option, ADR 0036): the corrections C made between the two dates are taken off the later date's population, so for b < t the index is (P_t − C) / P_b × 100, and for t < b it is P_t / (P_b − C) × 100.
 
 ## 7. Pipeline
 
