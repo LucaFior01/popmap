@@ -127,7 +127,9 @@ class WorldAdapter:
                 "ref_date": dates,
                 "list_date": dates,
                 "population": rows["population"].to_numpy(),
-                "concept": "resident",
+                # WPP prefers de facto (present) counts as its inputs (WPP 2024
+                # methodology report), so its series is not a resident population (ADR 0034).
+                "concept": "present",
                 "flags": ["projection" if p else "" for p in rows["projection"]],
                 "series": f"wpp{self.reference_version()}",
             }
@@ -170,7 +172,10 @@ class WorldAdapter:
         return SourceMetadata(
             scheme=self.scheme,
             reference_version=edition,
-            population_concept="Resident population on 1 January",
+            population_concept=(
+                "Population on 1 January as modelled by the UN, mostly de facto (present) "
+                "population; resident population where a country only counts that"
+            ),
             date_convention="1 January of each year",
             nuts_version="",
             sources=[

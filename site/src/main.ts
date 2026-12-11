@@ -14,7 +14,7 @@ import { loadCartogram, type CartogramFile } from "./contiguous";
 import { downloadCsv, tableCsv } from "./csv";
 import { loadScope, type SiteData } from "./data";
 import { dateLabel, t, unitName, type StringKey } from "./i18n";
-import { LAYERS, PLACES, TIER_FADE, placeOf, tierOpacity, type LayerSpec } from "./layers";
+import { LAYERS, PLACES, TIER_FADE, coversPeriod, placeOf, tierOpacity, type LayerSpec } from "./layers";
 import { markLegend, renderLegend } from "./legend";
 import { MapCanvas, type Content, type LayerContent, type Palette } from "./map";
 import { spansBreak, type ColourMetric } from "./metrics";
@@ -69,6 +69,7 @@ function readPalette(root: HTMLElement): Palette {
     noData: css("--map-nodata"),
     noDataLine: css("--map-nodata-line"),
     ghost: css("--map-ghost"),
+    breakDot: css("--map-break"),
   };
 }
 
@@ -282,6 +283,15 @@ function start(world: SiteData): void {
     }
     // Regions without figures are left out and show their country; only countries are hatched.
     if (unitsOnScreen().some((u) => !u.hasData && u.layer.spec.tier === 0)) lines.push(t(lang, "no_data_note"));
+    // Dots on the map only; the cartogram's shapes are too small for them, so the card says it (ADR 0035).
+    if (unitsOnScreen().some((u) => u.broken)) {
+      lines.push(t(lang, content?.population ? "break_card_note" : "break_dots_note"));
+    }
+    // Only Italy reports its corrections; say so wherever the option is on and Italy is in the period.
+    const italy = scopes.get("italy");
+    if (state.corrections && italy !== undefined && coversPeriod(italy.table.years, base, comparison)) {
+      lines.push(t(lang, "corrections_note"));
+    }
     if (population) {
       const shown = cartogramPlace();
       if (shown !== state.focus) {
@@ -379,6 +389,7 @@ function start(world: SiteData): void {
     for (const button of all("[data-lang]")) button.setAttribute("aria-pressed", String(button.dataset["lang"] === state.lang));
     byId<HTMLSelectElement>("metric").value = state.metric;
     byId<HTMLInputElement>("relative").checked = state.relative;
+    byId<HTMLInputElement>("corrections").checked = state.corrections;
     for (const input of all<HTMLInputElement>("input[name=scale]")) input.checked = input.value === state.scale;
     const play = byId("play");
     play.setAttribute("aria-pressed", String(playing !== null));
@@ -426,6 +437,7 @@ function start(world: SiteData): void {
       relative: state.relative,
       lang,
       beyond: { low: values.some((u) => u.value < low), high: values.some((u) => u.value > high) },
+      breaks: !content.population && unitsOnScreen().some((u) => u.broken),
     });
     showNotes();
     showCard();
@@ -550,6 +562,9 @@ function start(world: SiteData): void {
   );
   byId<HTMLInputElement>("relative").addEventListener("change", (event) =>
     update({ relative: (event.target as HTMLInputElement).checked }),
+  );
+  byId<HTMLInputElement>("corrections").addEventListener("change", (event) =>
+    update({ corrections: (event.target as HTMLInputElement).checked }),
   );
   for (const input of all<HTMLInputElement>("input[name=scale]")) {
     input.addEventListener("change", () => update({ scale: input.value as ScaleType }));

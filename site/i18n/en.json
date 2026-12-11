@@ -64,9 +64,9 @@
   "about_intro_italy": "The map shows how the resident population on 1 January changed between two years. Every year is shown on the boundaries of {reference}: municipalities that merged are added together for earlier years, and a municipality that changed province is counted in its current province throughout.",
   "about_intro_europe": "The map shows how the resident population on 1 January changed between two years, by country and by NUTS region, as published by Eurostat. Every year is shown on the NUTS {reference} regions. Italy appears here in NUTS regions; the Italy map uses ISTAT's provinces.",
   "about_intro_world": "The map shows how the population on 1 January changed between two years, country by country. The UN reports every year on today's borders: Germany before 1990 is both German states together, and the countries of the former Soviet Union are separate from 1950. Borders on the map do not imply any opinion on the status of a territory.",
-  "about_concept_value_italy": "Resident population on 1 January, total, from ISTAT's municipal figures summed up to provinces and regions.",
+  "about_concept_value_italy": "Resident population, total: on census day for 1951–2001 and on 1 January from 2002, from ISTAT's municipal figures summed up to provinces and regions.",
   "about_concept_value_europe": "Resident population on 1 January, total, from Eurostat's NUTS 3 figures; NUTS 2 regions and countries are their sums.",
-  "about_concept_value_world": "Population on 1 January, total, from the UN's World Population Prospects (estimates, and the medium projection for the most recent years).",
+  "about_concept_value_world": "Population on 1 January, total, as modelled in the UN's World Population Prospects (estimates, and the medium projection for the most recent years). The UN prefers counts of the people present (de facto) to counts of residents, so for some countries, Italy among them, its figures differ from the national statistics office's.",
   "about_reference_value_italy": "ISTAT regions and provinces (including metropolitan cities and free municipal consortia) on {reference}.",
   "about_reference_value_europe": "Eurostat's NUTS {reference} regions, with GISCO's boundaries at 1:20 million.",
   "about_reference_value_world": "Countries and areas of the UN's World Population Prospects {reference}, with Natural Earth's boundaries at 1:50 million.",
@@ -136,5 +136,14 @@
   "story_europe_dek": "In the east four regions in five shrink; in the west, fewer than one in three",
   "headline": "Where people live",
   "card_pin_hint": "Click to keep this card on screen",
-  "card_unpin": "Unpin"
+  "card_unpin": "Unpin",
+  "corrections": "Italy: leave out statistical adjustments",
+  "corrections_row": "Statistical adjustments (census and registry)",
+  "excluding_corrections": "{measure}, excluding statistical adjustments",
+  "card_excluding_corrections": "Excluding ISTAT's statistical adjustments: births, deaths and recorded moves only.",
+  "corrections_note": "Italy's change leaves out ISTAT's statistical adjustments (from 2019): census corrections and registry clean-ups. It counts births, deaths and recorded moves only. Some clean-ups remove people who left years earlier without telling the registry, so part of what is left out is real emigration recorded late. Other places are as published.",
+  "unit_break_warning_italy": "ISTAT's statistical adjustments (census and registry) changed this area by 1% or more in a year (in the year to 1 January {years}).",
+  "break_card_note": "Some areas have a break in their series within the period: part of their change is a revision of the count, not people. Their card says which years.",
+  "break_dots_note": "Dotted areas have a break in their series within the period: part of the change is a revision of the count, not people.",
+  "legend_break": "series break"
 }

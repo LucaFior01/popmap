@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-10T19:35:26+00:00",
+  "generated": "2026-12-11T19:26:08+00:00",
   "scope": "world",
   "reference_geography": {
     "scheme": "un",
@@ -9,7 +9,7 @@
     ],
     "nuts_version": ""
   },
-  "population_concept": "Resident population on 1 January",
+  "population_concept": "Population on 1 January as modelled by the UN, mostly de facto (present) population; resident population where a country only counts that",
   "date_convention": "1 January of each year",
   "years": {
     "first": 1950,
@@ -65,8 +65,8 @@
   },
   "artefacts": {
     "population.json": {
-      "bytes": 156904,
-      "sha256": "e407dd23078544afb1071122445732b5857bb663f9993eb32abfc6816c6244bb"
+      "bytes": 156827,
+      "sha256": "bbcb3810449a216a29dc2db9f30b5248ec2241ab92a2ce7ebe7cbc56e64ed04f"
     },
     "country.topo.json": {
       "bytes": 178104,
@@ -76,25 +76,25 @@
   "downloads": [
     {
       "url": "https://naciscdn.org/naturalearth/50m/cultural/ne_50m_admin_0_countries.zip",
-      "retrieved_at": "2026-12-10T19:35:24+00:00",
+      "retrieved_at": "2026-12-11T19:26:05+00:00",
       "size_bytes": 799734,
       "sha256": "5fed433373581fa648920435f937d95f2d3c0200e067409c6478dcdf1b853139"
     },
     {
       "url": "https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20%28Standard%29/CSV_FILES/WPP2024_Demographic_Indicators_Medium.csv.gz",
-      "retrieved_at": "2026-12-10T19:35:22+00:00",
+      "retrieved_at": "2026-12-11T19:26:03+00:00",
       "size_bytes": 16557272,
       "sha256": "286ac36bb1415e2e1ade03acfef0a29f0e4c087e2f78e38c48f50c5df89082bc"
     },
     {
       "url": "https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20%28Standard%29/WPP2024_CSV_files_update.zip",
-      "retrieved_at": "2026-12-10T19:35:23+00:00",
+      "retrieved_at": "2026-12-11T19:26:04+00:00",
       "size_bytes": 943827,
       "sha256": "eb7846bf5d937ee15060198e1130e770b885e58c24035b314966681ed929ca9f"
     },
     {
       "url": "https://population.un.org/wpp/assets/downloads.json",
-      "retrieved_at": "2026-12-10T19:35:21+00:00",
+      "retrieved_at": "2026-12-11T19:26:02+00:00",
       "size_bytes": 248768,
       "sha256": "5a088f7691f39ad5f1a7e11dccd149b481f88adf77705ffc907a31cada07df1a"
     }
