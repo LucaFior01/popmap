@@ -89,16 +89,18 @@ export function cardContent(unit: UnitView, context: CardContext): HTMLElement[]
   const headline = element("p", "card-value");
   const swatch = element("span", "card-swatch");
   swatch.style.background = context.colour;
-  const valueText = unit.hasData
-    ? metric === "rate"
+  const valueText = !unit.hasData
+    ? t(lang, "no_data")
+    : metric === "rate"
       ? t(lang, "per_year", { value: formatMetric(lang, metric, unit.value) })
-      : formatMetric(lang, metric, unit.value)
-    : t(lang, "no_data");
+      : metric === "density"
+        ? t(lang, "per_km2", { value: formatMetric(lang, metric, unit.value) })
+        : formatMetric(lang, metric, unit.value);
   headline.append(swatch, element("span", "", valueText));
   const headlineNote = element(
     "p",
     "card-value-label",
-    t(lang, state.relative ? "card_measure_relative" : "card_measure", {
+    t(lang, state.relative && metric !== "density" ? "card_measure_relative" : "card_measure", {
       measure: t(lang, `metric_${metric}` as StringKey).toLowerCase(),
     }),
   );
@@ -110,6 +112,11 @@ export function cardContent(unit: UnitView, context: CardContext): HTMLElement[]
     );
   const list = element("dl", "card-rows");
   list.append(population(base, unit.pBase), population(comparison, unit.pComparison));
+  // The area density is measured against (ADR 0039).
+  const area = unit.layer.areas?.[unit.feature.properties.code];
+  if (metric === "density" && area !== undefined) {
+    list.append(row(t(lang, "area"), t(lang, "area_km2", { value: formatInteger(lang, Math.round(area)) })));
+  }
   // ISTAT's census and registry corrections in the period (ADR 0036): shown
   // whenever there are any, and left out of the change when the option is on.
   const corrections = table.correctionsBetween(unit.unitId, base, comparison);
@@ -117,7 +124,7 @@ export function cardContent(unit: UnitView, context: CardContext): HTMLElement[]
   if (unit.hasData && corrections !== 0) {
     list.append(row(t(lang, "corrections_row"), formatMetric(lang, "absolute", corrections)));
   }
-  if (unit.hasData) {
+  if (Number.isFinite(unit.pBase) && Number.isFinite(unit.pComparison)) {
     const [pB, pT] = periodPopulations(table, unit.unitId, base, comparison, state.corrections) ?? [unit.pBase, unit.pComparison];
     const value = (m: MetricName) => formatMetric(lang, m, metricValue(m, pB, pT, table.time(base), table.time(comparison)));
     const label = (key: StringKey) => (excluded ? t(lang, "excluding_corrections", { measure: t(lang, key) }) : t(lang, key));
@@ -129,9 +136,9 @@ export function cardContent(unit: UnitView, context: CardContext): HTMLElement[]
     }
   }
 
-  // "a year" already names the growth rate; other measures say what they are.
+  // "a year" and "per km²" already name the growth rate and density; other measures say what they are.
   const parts: HTMLElement[] = [heading, source, headline];
-  if (metric !== "rate" || state.relative) parts.push(headlineNote);
+  if ((metric !== "rate" && metric !== "density") || (state.relative && metric !== "density")) parts.push(headlineNote);
   if (excluded) parts.push(element("p", "card-value-label", t(lang, "card_excluding_corrections")));
   const spark = sparkline(unit, state);
   if (spark !== null) {

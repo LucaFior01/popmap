@@ -2,7 +2,8 @@
 // that with a lopsided scale "no change" sits off-centre and the short side
 // looks short; ticks at round values; ≤ and ≥ at ends that outliers pass;
 // a marker at the value of the unit under the pointer; and a hatched swatch
-// for "no data".
+// for "no data". Density is sequential on a log axis (ADR 0039): the bar is
+// drawn in logarithms of the value, with ticks at 1, 2, 5, 10, 20, 50, ….
 
 import { scaleLinear } from "d3-scale";
 import type { ColourScale } from "./colour";
@@ -26,20 +27,34 @@ export interface LegendOptions {
   relative: boolean;
   lang: Language;
   base: number; // the base year, named in the index's title: "Index (2000 = 100)"
+  comparison: number; // the comparison year, named in density's title: "People per km², 2023"
   beyond: { low: boolean; high: boolean }; // some values lie beyond that end of the domain
   breaks?: boolean; // some unit is dotted for a series break in the period (ADR 0035)
 }
 
-/** Where a value sits along the bar, from 0 to 100 (%). */
-export function barPosition(domain: [number, number, number], value: number): number {
+/** Where a value sits along the bar, from 0 to 100 (%): in value, or in its logarithm on a log scale. */
+export function barPosition(domain: [number, number, number], value: number, log = false): number {
   const [low, , high] = domain;
-  return Math.max(0, Math.min(100, ((value - low) / (high - low)) * 100));
+  const share = log ? Math.log(value / low) / Math.log(high / low) : (value - low) / (high - low);
+  return Number.isNaN(share) ? 0 : Math.max(0, Math.min(100, share * 100));
+}
+
+/** Round values on a log axis between low and high: `multiples` of each power of ten (1; or 1, 2 and 5). */
+export function logTicks(low: number, high: number, multiples: readonly number[] = [1]): number[] {
+  const out: number[] = [];
+  for (let power = Math.floor(Math.log10(low)); power <= Math.ceil(Math.log10(high)); power += 1) {
+    for (const m of multiples) {
+      const value = m * 10 ** power;
+      if (value >= low && value <= high) out.push(Number(value.toPrecision(6)));
+    }
+  }
+  return out;
 }
 
 export function renderLegend(container: HTMLElement, options: LegendOptions): void {
-  const { scale, metric, relative, lang, base, beyond, breaks = false } = options;
+  const { scale, metric, relative, lang, base, comparison, beyond, breaks = false } = options;
   const [low, centre, high] = scale.domain;
-  const at = (value: number) => barPosition(scale.domain, value);
+  const at = (value: number) => barPosition(scale.domain, value, scale.log);
 
   let gradient: string;
   if (scale.classes.length > 0) {
@@ -55,12 +70,17 @@ export function renderLegend(container: HTMLElement, options: LegendOptions): vo
       .join(", ");
   } else {
     gradient = Array.from({ length: STEPS + 1 }, (_, i) => {
-      const value = low + ((high - low) * i) / STEPS;
+      const value = scale.log ? low * (high / low) ** (i / STEPS) : low + ((high - low) * i) / STEPS;
       return `${scale.colour(value)} ${at(value)}%`;
     }).join(", ");
   }
 
-  const title = element("p", "legend-title", t(lang, relative ? "legend_title_relative" : `legend_title_${metric}`, { year: base }));
+  const density = metric === "density";
+  const title = element(
+    "p",
+    "legend-title",
+    t(lang, relative && !density ? "legend_title_relative" : `legend_title_${metric}`, { year: density ? comparison : base }),
+  );
   const bar = element("div", "legend-bar");
   bar.style.background = `linear-gradient(90deg, ${gradient})`;
   const marker = element("span", "legend-marker");
@@ -68,11 +88,15 @@ export function renderLegend(container: HTMLElement, options: LegendOptions): vo
   bar.append(marker);
 
   const ticks = element("div", "legend-ticks");
-  const values = scaleLinear().domain([low, high]).ticks(6);
-  if (!values.includes(centre)) values.push(centre);
+  // Skip ticks that would crowd the ends' labels (shorter on the density scale: "≤ 3").
+  const [first, last] = scale.log ? [12, 74] : [20, 78];
+  const clear = (value: number) => at(value) >= first && at(value) <= last;
+  let values = scale.log ? logTicks(low, high).filter(clear) : scaleLinear().domain([low, high]).ticks(6);
+  // Fewer than two powers of ten clear of the ends: add 2× and 5× them.
+  if (scale.log && values.length < 2) values = logTicks(low, high, [1, 2, 5]).filter(clear);
+  if (!scale.log && !values.includes(centre)) values.push(centre);
   for (const value of values.sort((a, b) => a - b)) {
-    // Skip ticks that would crowd the ends' labels.
-    if (at(value) < 20 || at(value) > 78) continue;
+    if (!clear(value)) continue;
     const tick = element("span", "legend-tick", formatMetric(lang, metric, value, true));
     tick.style.left = `${at(value)}%`;
     ticks.append(tick);
@@ -84,19 +108,26 @@ export function renderLegend(container: HTMLElement, options: LegendOptions): vo
   ticks.append(lowEnd, highEnd);
 
   const words = element("div", "legend-words");
+  const lowWord = density ? "legend_sparse" : relative ? "legend_relative_decline" : "legend_decline";
+  const highWord = density ? "legend_dense" : relative ? "legend_relative_growth" : "legend_growth";
   words.append(
-    element("span", "", t(lang, relative ? "legend_relative_decline" : "legend_decline")),
+    element("span", "", t(lang, lowWord)),
     element("span", "legend-nodata", t(lang, "no_data")),
-    ...(breaks ? [element("span", "legend-break", t(lang, "legend_break"))] : []),
-    element("span", "", t(lang, relative ? "legend_relative_growth" : "legend_growth")),
+    ...(breaks && !density ? [element("span", "legend-break", t(lang, "legend_break"))] : []),
+    element("span", "", t(lang, highWord)),
   );
   container.replaceChildren(title, bar, ticks, words);
 }
 
 /** Point at a value on the legend (the unit under the pointer), or hide the marker. */
-export function markLegend(container: HTMLElement, domain: [number, number, number], value: number | null): void {
+export function markLegend(
+  container: HTMLElement,
+  domain: [number, number, number],
+  value: number | null,
+  log = false,
+): void {
   const marker = container.querySelector<HTMLElement>(".legend-marker");
   if (marker === null) return;
   marker.hidden = value === null || !Number.isFinite(value);
-  if (value !== null) marker.style.left = `${barPosition(domain, value)}%`;
+  if (value !== null) marker.style.left = `${barPosition(domain, value, log)}%`;
 }

@@ -41,7 +41,7 @@ uv run popmap build --scope world   # one map: world and europe take under a min
 (cd site && npm run build)    # the static site in site/dist/
 ```
 
-`uv run popmap --help` lists the individual steps of the Italy map (`fetch-population`, `fetch-boundaries`, `build-crosswalk`, `harmonise`, `validate`, `export`). Downloads are cached in `data/raw/` and intermediate tables go in `data/interim/`; neither is committed. The figures before 2002 are the exception: `uv run popmap fetch-census` and `uv run popmap fetch-intercensal` download them once into `data/census/` and `data/intercensal/`, which are committed, and the build reads them from there (ADRs 0014, 0016). If ISTAT refuses a request (HTTP 429), the run stops with a message and leaves the previous data in place: wait a day before retrying, as ISTAT blocks addresses that insist.
+`uv run popmap --help` lists the individual steps of the Italy map (`fetch-population`, `fetch-boundaries`, `build-crosswalk`, `harmonise`, `validate`, `export`). `uv run popmap areas` measures every unit's area for the density measure; rerun it only when the boundaries change (ADR 0039). Downloads are cached in `data/raw/` and intermediate tables go in `data/interim/`; neither is committed. The figures before 2002 are the exception: `uv run popmap fetch-census` and `uv run popmap fetch-intercensal` download them once into `data/census/` and `data/intercensal/`, which are committed, and the build reads them from there (ADRs 0014, 0016). If ISTAT refuses a request (HTTP 429), the run stops with a message and leaves the previous data in place: wait a day before retrying, as ISTAT blocks addresses that insist.
 
 Checks:
 

@@ -32,7 +32,7 @@ export interface AppState {
 }
 
 const MAPS: readonly MapType[] = ["choropleth", "population"];
-const METRICS: readonly ColourMetric[] = ["rate", "percent", "index"];
+const METRICS: readonly ColourMetric[] = ["rate", "percent", "index", "density"];
 const SCALES: readonly ScaleType[] = ["continuous", "classed"];
 const LANGUAGES: readonly Language[] = ["en", "it"];
 
