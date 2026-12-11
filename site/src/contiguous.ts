@@ -1,5 +1,5 @@
 // The contiguous population cartogram (ADR 0028): loading the precomputed
-// shapes and turning one year of them into SVG paths.
+// shapes, turning one year of them into shapes, and morphing between years.
 //
 // The pipeline writes one file per scope and level, cartogram-<level>.json.
 // It holds the units once, as TopoJSON geometries that list arc numbers,
@@ -7,12 +7,11 @@
 // arcs to the geometries gives an ordinary TopoJSON file, which
 // topojson-client turns into shapes as usual.
 //
-// Every year moves the same points in the same order, so the SVG paths of
-// two years have the same commands and the same count of numbers. A D3
-// transition of the "d" attribute moves each number from one year's value
-// to the other's: that is the morph, with no code of our own.
+// Every year moves the same points in the same order, so two years' shapes
+// have the same rings with the same number of points: moving each point in
+// a straight line from one year to the other is the morph.
 
-import { geoIdentity, geoPath, type GeoPath } from "d3-geo";
+import type { Feature, MultiPolygon, Polygon } from "geojson";
 import { feature } from "topojson-client";
 import type { GeometryCollection, Topology } from "topojson-specification";
 import { dataFileUrl, getJson } from "./data";
@@ -47,37 +46,46 @@ export function yearTopology(file: CartogramFile, year: number): Topology | null
   return { type: "Topology", transform: file.transform, objects: file.objects, arcs };
 }
 
-/**
- * The path generator that fits the cartogram in a frame. The pipeline
- * already puts y downwards, as on a screen, so the projection only scales
- * and shifts. It is fitted to the box that holds every year, so the frame
- * stays still while the years change.
- */
-export function cartogramPath(file: CartogramFile, width: number, height: number, padding: number): GeoPath {
-  const [x0, y0, x1, y1] = file.bbox;
-  const corners = {
-    type: "MultiPoint" as const,
-    coordinates: [
-      [x0, y0],
-      [x1, y1],
-    ],
-  };
-  const projection = geoIdentity().fitExtent(
-    [
-      [padding, padding],
-      [width - padding, height - padding],
-    ],
-    corners,
-  );
-  return geoPath(projection);
-}
+export type CartogramShape = Feature<Polygon | MultiPolygon, CartogramUnit>;
 
-/** Every unit's SVG path in `year`, by unit id; empty if the file has no such year. */
-export function yearPaths(file: CartogramFile, year: number, path: GeoPath): Map<string, string> {
+/**
+ * Every unit's shape in `year`, by unit id, in the file's own coordinates
+ * (y downwards, as on a screen); empty if the file has no such year.
+ */
+export function yearShapes(file: CartogramFile, year: number): Map<string, CartogramShape> {
   const topology = yearTopology(file, year);
   if (topology === null) return new Map();
   const units = feature(topology, topology.objects["units"] as GeometryCollection<CartogramUnit>);
-  return new Map(units.features.map((f) => [f.properties.unit_id, path(f) ?? ""]));
+  return new Map(units.features.map((f) => [f.properties.unit_id, f as CartogramShape]));
+}
+
+type Ring = number[][];
+
+function blendRings(a: Ring[], b: Ring[], t: number): Ring[] {
+  return a.map((ring, i) => ring.map((p, j) => {
+    const q = b[i]?.[j] ?? p;
+    return [(p[0] ?? 0) + t * ((q[0] ?? 0) - (p[0] ?? 0)), (p[1] ?? 0) + t * ((q[1] ?? 0) - (p[1] ?? 0))];
+  }));
+}
+
+/**
+ * The shape a fraction `t` of the way from `a` to `b`: every point moved in
+ * a straight line. Both years move the same points in the same order, so
+ * this is the morph between two years (ADR 0028).
+ */
+export function blendShapes(a: CartogramShape, b: CartogramShape, t: number): CartogramShape {
+  if (t <= 0) return a;
+  if (t >= 1) return b;
+  const geometry: Polygon | MultiPolygon =
+    a.geometry.type === "Polygon"
+      ? { type: "Polygon", coordinates: blendRings(a.geometry.coordinates, (b.geometry as Polygon).coordinates, t) }
+      : {
+          type: "MultiPolygon",
+          coordinates: a.geometry.coordinates.map((polygon, i) =>
+            blendRings(polygon, (b.geometry as MultiPolygon).coordinates[i] ?? polygon, t),
+          ),
+        };
+  return { ...a, geometry };
 }
 
 const loaded = new Map<string, Promise<CartogramFile>>();

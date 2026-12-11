@@ -3,10 +3,12 @@ import { describe, expect, it } from "vitest";
 import {
   adaptiveProjection,
   blendWeight,
+  boxesOverlap,
   fitBox,
   panBy,
   placeAt,
   worldScale,
+  visibleBox,
   zoomAround,
   type Frame,
   type GeoView,
@@ -94,5 +96,30 @@ describe("zooming and panning", () => {
     expect(se[0]).toBeLessThanOrEqual(FRAME.width);
     // The box fills the frame's height, with the margin.
     expect(se[1] - nw[1]).toBeGreaterThan(FRAME.height * 0.85);
+  });
+});
+
+describe("what the frame shows", () => {
+  it("gives the box of places in view when zoomed in", () => {
+    const box = visibleBox({ lon: 12.5, lat: 42, zoom: 20 }, FRAME);
+    expect(box).not.toBeNull();
+    const [[west, south], [east, north]] = box as [[number, number], [number, number]];
+    expect(west).toBeLessThan(12.5);
+    expect(east).toBeGreaterThan(12.5);
+    expect(south).toBeLessThan(42);
+    expect(north).toBeGreaterThan(42);
+    expect(east - west).toBeLessThan(30);
+  });
+
+  it("gives nothing when the edge of the globe is in view", () => {
+    expect(visibleBox({ lon: 0, lat: 0, zoom: 1 }, FRAME)).toBeNull();
+  });
+
+  it("tells whether a shape's box overlaps it, across the date line too", () => {
+    const view: [[number, number], [number, number]] = [[170, -20], [190, 0]];
+    expect(boxesOverlap([[175, -18], [179, -15]], view)).toBe(true); // Fiji's west
+    expect(boxesOverlap([[-179, -18], [-178, -15]], view)).toBe(true); // Fiji's east, past 180
+    expect(boxesOverlap([[178, -20], [-178, -10]], view)).toBe(true); // a box crossing the line
+    expect(boxesOverlap([[10, 40], [20, 50]], view)).toBe(false);
   });
 });

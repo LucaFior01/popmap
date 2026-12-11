@@ -1,6 +1,7 @@
-// The CSV download of the table on screen (SPEC section 8.6): one row per
-// unit of the current level, for the current base and comparison years.
-// Units without a figure in one of the years have empty cells.
+// The CSV download of the figures on screen (SPEC section 8.6): one row per
+// unit of every layer drawn at the current zoom (ADR 0029), for the current
+// base and comparison years. Units without a figure in one of the years
+// have empty cells.
 
 import { t } from "./i18n";
 import { annualisedRate, index, metricValue, percentChange, relativeIndex } from "./metrics";
@@ -16,12 +17,11 @@ export function tableCsv(
   units: UnitView[],
   state: AppState,
   name: (unit: UnitView) => string,
-  totalIndex: number,
-  time: (year: number) => number,
+  worldIndex: number,
 ): string {
   const { base: b, comparison: c } = state;
-  const [tb, tc] = [time(b), time(c)];
   const header = [
+    t(state.lang, "csv_layer"),
     t(state.lang, "csv_name"),
     t(state.lang, "csv_code"),
     `population_${b}`,
@@ -30,10 +30,11 @@ export function tableCsv(
     "percent_change",
     "index",
     "annualised_rate",
-    "index_relative_to_total",
+    "index_relative_to_world",
   ];
   const lines = units.map((u) => {
-    const cells = [quote(name(u)), u.feature.properties.code];
+    const [tb, tc] = [u.layer.table.time(b), u.layer.table.time(c)];
+    const cells = [u.layer.spec.id, quote(name(u)), u.feature.properties.code];
     if (!u.hasData) {
       const known = (p: number) => (Number.isFinite(p) ? String(p) : "");
       return [...cells, known(u.pBase), known(u.pComparison), "", "", "", "", ""].join(",");
@@ -47,7 +48,7 @@ export function tableCsv(
       percentChange(u.pBase, u.pComparison).toFixed(4),
       index(u.pBase, u.pComparison).toFixed(4),
       Number.isFinite(rate) ? rate.toFixed(6) : "",
-      relativeIndex(index(u.pBase, u.pComparison), totalIndex).toFixed(4),
+      relativeIndex(index(u.pBase, u.pComparison), worldIndex).toFixed(4),
     ].join(",");
   });
   return [header.join(","), ...lines].join("\n") + "\n";

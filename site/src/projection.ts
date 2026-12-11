@@ -77,6 +77,9 @@ export function maxZoom(frame: Frame): number {
 }
 
 function blendedRaw(weight: number): GeoRawProjection {
+  // At either end there is nothing to blend: skip half the work.
+  if (weight <= 0) return geoEqualEarthRaw;
+  if (weight >= 1) return geoAzimuthalEqualAreaRaw;
   const raw: GeoRawProjection = (lambda, phi) => {
     const [x1, y1] = geoEqualEarthRaw(lambda, phi);
     const [x2, y2] = geoAzimuthalEqualAreaRaw(lambda, phi);
@@ -85,7 +88,10 @@ function blendedRaw(weight: number): GeoRawProjection {
   return raw;
 }
 
-const blended = geoProjectionMutator(blendedRaw);
+// d3's types declare the mutator without arguments, but it passes them on
+// to the factory. A new projection each time, so two views never share one.
+const blended = (weight: number): GeoProjection =>
+  (geoProjectionMutator(blendedRaw) as (weight: number) => GeoProjection)(weight);
 
 /**
  * The projection for a view: blended by the zoom, rotated so the view's
@@ -99,7 +105,7 @@ export function adaptiveProjection(view: GeoView, frame: Frame): GeoProjection {
     .rotate([-view.lon, -view.lat * weight])
     .scale(worldScale(frame) * view.zoom)
     .translate([frame.width / 2, frame.height / 2])
-    .precision(0.5);
+    .precision(0);
   // Cut the far side of the globe once the map is no longer a world map:
   // an azimuthal projection would otherwise wrap it round the edge.
   projection.clipAngle(weight > 0.02 ? 179 - 89 * weight : null);
@@ -217,4 +223,54 @@ export function fitBox(box: Box, frame: Frame, margin = 0.1): GeoView {
     if (Math.abs(factor - 1) < 0.01) break;
   }
   return view;
+}
+
+/**
+ * The longitudes and latitudes the frame shows, as [[west, south], [east,
+ * north]], with west below east even across the date line (east may pass
+ * 180). Null when the edge of the globe or a pole is in view: then nearly
+ * anything may be visible, and nothing should be skipped.
+ */
+export function visibleBox(view: GeoView, frame: Frame): Box | null {
+  const projection = adaptiveProjection(view, frame);
+  for (const pole of [[0, 90], [0, -90]] as Point[]) {
+    const p = projection(pole);
+    if (p !== null && p[0] >= 0 && p[0] <= frame.width && p[1] >= 0 && p[1] <= frame.height) return null;
+  }
+  const { width, height } = frame;
+  const points: Point[] = [];
+  for (let i = 0; i <= 6; i += 1) {
+    const x = (width * i) / 6;
+    const y = (height * i) / 6;
+    points.push([x, 0], [x, height], [0, y], [width, y]);
+  }
+  let [west, east, south, north] = [Infinity, -Infinity, Infinity, -Infinity];
+  let guess: Point = [view.lon, view.lat];
+  for (const point of points) {
+    const place = invertPoint(projection, point, guess);
+    if (place === null) return null;
+    guess = place;
+    const lon = view.lon + ((((place[0] - view.lon) % 360) + 540) % 360) - 180;
+    [west, east] = [Math.min(west, lon), Math.max(east, lon)];
+    [south, north] = [Math.min(south, place[1]), Math.max(north, place[1])];
+  }
+  if (east - west > 300) return null;
+  return [
+    [west, south],
+    [east, north],
+  ];
+}
+
+/**
+ * True if a shape's box (from d3's geoBounds, where west > east means it
+ * crosses the date line) may overlap the visible box, with `margin` degrees
+ * to spare.
+ */
+export function boxesOverlap(shape: Box, visible: Box, margin = 0): boolean {
+  const [[w, s], [e, n]] = shape;
+  const [[vw, vs], [ve, vn]] = visible;
+  if (n < vs - margin || s > vn + margin) return false;
+  const east = e < w ? e + 360 : e;
+  // Try the shape where it is and one turn either way round the globe.
+  return [-360, 0, 360].some((shift) => w + shift <= ve + margin && east + shift >= vw - margin);
 }
