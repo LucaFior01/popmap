@@ -81,6 +81,8 @@ export interface MapCallbacks {
   onView: (view: GeoView) => void;
   /** The unit under the pointer (or the crosshair) changed; null over nothing. */
   onHover: (unit: UnitView | null) => void;
+  /** A click or tap (not a drag) on a unit, or on nothing: pins or unpins its card (ADR 0037). */
+  onSelect: (unit: UnitView | null) => void;
 }
 
 interface Hit {
@@ -140,6 +142,7 @@ export class MapCanvas {
   private shapesKey = "";
 
   private hovered: UnitView | null = null;
+  private pinned: string | null = null; // "layer id|unit id" of the unit whose card is pinned
   private pointer: Point | null = null;
   private crosshair = false;
   private frameRequest = 0;
@@ -358,9 +361,11 @@ export class MapCanvas {
       this.refreshHover();
     });
     canvas.addEventListener("dblclick", (event) => this.zoomAt([event.offsetX, event.offsetY], 2, 300));
-    canvas.addEventListener("click", () => {
+    canvas.addEventListener("click", (event) => {
+      if (this.dragged) return;
       // A tap on a touch screen shows the card of what was tapped.
-      if (!this.dragged) this.refreshHover();
+      this.refreshHover();
+      this.callbacks.onSelect(this.hitTest([event.offsetX, event.offsetY]));
     });
     canvas.addEventListener("keydown", (event) => {
       const moves: Record<string, Point> = {
@@ -438,6 +443,17 @@ export class MapCanvas {
   }
 
   // ---- Hover ----
+
+  /** Outline a pinned unit, as the hovered one is; null pins nothing. */
+  setPinned(key: string | null): void {
+    if (key === this.pinned) return;
+    this.pinned = key;
+    this.invalidate();
+  }
+
+  private isPinned(unit: UnitView): boolean {
+    return this.pinned !== null && `${unit.layer.spec.id}|${unit.unitId}` === this.pinned;
+  }
 
   private refreshHover(): void {
     const unit = this.pointer === null ? null : this.hitTest(this.pointer);
@@ -656,16 +672,18 @@ export class MapCanvas {
       }
     }
 
+    const pinned = this.hits.find((hit) => this.isPinned(hit.unit));
     const hovered = this.hits.find((hit) => hit.unit === this.hovered);
-    if (hovered !== undefined) {
+    for (const hit of new Set([pinned, hovered])) {
+      if (hit === undefined) continue;
       context.save();
-      if (hovered.transform !== null) {
-        const t = hovered.transform;
+      if (hit.transform !== null) {
+        const t = hit.transform;
         context.transform(t.a, t.b, t.c, t.d, t.e, t.f);
       }
       context.strokeStyle = palette.highlight;
-      context.lineWidth = 2 / (hovered.transform?.a ?? 1);
-      context.stroke(hovered.path);
+      context.lineWidth = 2 / (hit.transform?.a ?? 1);
+      context.stroke(hit.path);
       context.restore();
     }
   }
@@ -721,7 +739,7 @@ export class MapCanvas {
       context.lineWidth = 0.6 / k;
       context.stroke(outline);
       this.hits.push({ unit, path: outline, transform });
-      if (unit === this.hovered) {
+      if (unit === this.hovered || this.isPinned(unit)) {
         context.strokeStyle = palette.highlight;
         context.lineWidth = 2 / k;
         context.stroke(outline);
