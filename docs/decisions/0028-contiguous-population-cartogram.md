@@ -1,6 +1,6 @@
 # 0028. A contiguous population cartogram, precomputed per year
 
-Status: Proposed (10 December 2026). The owner chose what the sizes mean (option A below) on 10 December 2026; the rest waits for review in the pull request.
+Status: Accepted (11 December 2026). The owner chose what the sizes mean (option A below) on 10 December 2026 and accepted the rest in review of the pull request.
 
 ## Context
 
