@@ -110,6 +110,7 @@ function start(world: SiteData): void {
   const cartograms = new Map<Scope, CartogramFile>();
   let cartogramError = false;
   let hovered: UnitView | null = null;
+  let pinned: string | null = null; // "layer id|unit id" of the place whose card stays on screen
   let playing: number | null = null;
   let storyFlight = false; // true while the map flies to a story's region
   let content: Content | null = null;
@@ -141,6 +142,12 @@ function start(world: SiteData): void {
       onHover: (unit) => {
         hovered = unit;
         showCard();
+      },
+      // A click pins the card of what was clicked, so it stays while Play
+      // runs; a click on the same place or on the sea unpins it (ADR 0037).
+      onSelect: (unit) => {
+        const key = unit === null ? null : `${unit.layer.spec.id}|${unit.unitId}`;
+        pin(key === pinned ? null : key);
       },
     },
     embedded,
@@ -302,27 +309,63 @@ function start(world: SiteData): void {
     );
   }
 
+  function pin(key: string | null): void {
+    pinned = key;
+    canvas.setPinned(key);
+    showCard();
+  }
+
+  /** The pinned place, with its figures for the current years, or null. */
+  function pinnedUnit(): UnitView | null {
+    if (pinned === null || content === null) return null;
+    const [layerId, unitId] = pinned.split("|");
+    if (content.population !== null) {
+      return content.population.units.find((u) => u.layer.spec.id === layerId && u.unitId === unitId) ?? null;
+    }
+    // From the layer's data, not from what is drawn: a pinned province keeps
+    // its card (saying "no data") when the period has no provincial figures.
+    const layer = layers.get(layerId ?? "");
+    if (layer === undefined) return null;
+    return unitViews(layer, state, exists, layers.get("world:country")).find((u) => u.unitId === unitId) ?? null;
+  }
+
   function showCard(): void {
     const card = byId("card");
     const legend = byId("legend");
-    if (hovered === null || content === null) {
+    const shown = pinnedUnit() ?? hovered;
+    card.classList.toggle("pinned", pinned !== null);
+    if (shown === null || content === null) {
       card.classList.add("empty");
       card.replaceChildren(t(state.lang, "card_hint"));
       markLegend(legend, content?.scale.domain ?? [0, 0, 1], null);
       return;
     }
-    const unit = hovered;
+    const unit = shown;
     const colour = Number.isFinite(unit.value) ? content.scale.colour(unit.value) : "transparent";
     card.classList.remove("empty");
-    card.replaceChildren(
-      ...cardContent(unit, {
-        state,
-        name: nameOf(unit),
-        breaks: scopes.get(unit.layer.spec.scope)?.population.breaks ?? [],
-        worldIndex: worldIndex(),
-        colour,
-      }),
-    );
+    const parts = cardContent(unit, {
+      state,
+      name: nameOf(unit),
+      breaks: scopes.get(unit.layer.spec.scope)?.population.breaks ?? [],
+      worldIndex: worldIndex(),
+      colour,
+    });
+    if (pinned !== null) {
+      const unpin = document.createElement("button");
+      unpin.type = "button";
+      unpin.className = "card-unpin";
+      unpin.textContent = "×";
+      unpin.setAttribute("aria-label", t(state.lang, "card_unpin"));
+      unpin.title = t(state.lang, "card_unpin");
+      unpin.addEventListener("click", () => pin(null));
+      parts.unshift(unpin);
+    } else {
+      const hint = document.createElement("p");
+      hint.className = "card-pin-hint";
+      hint.textContent = t(state.lang, "card_pin_hint");
+      parts.push(hint);
+    }
+    card.replaceChildren(...parts);
     markLegend(legend, content.scale.domain, unit.value);
   }
 
@@ -550,6 +593,7 @@ function start(world: SiteData): void {
     if (!storiesMenu.hidden && !(event.target as Element).closest(".stories")) toggleStories(false);
   });
   document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && pinned !== null && storiesMenu.hidden) pin(null);
     if (event.key === "Escape" && !storiesMenu.hidden) {
       toggleStories(false);
       storiesButton.focus();

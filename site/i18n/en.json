@@ -95,7 +95,7 @@
   "legend_title_relative": "Change relative to the world",
   "card_measure": "{measure}",
   "card_measure_relative": "{measure}, relative to the world",
-  "card_hint": "Point at or tap a place to see its figures.",
+  "card_hint": "Point at or tap a place to see its figures; click to keep them on screen.",
   "source_world_country": "Country · UN World Population Prospects",
   "source_europe_nuts2": "NUTS 2 region · Eurostat",
   "source_europe_nuts3": "NUTS 3 region · Eurostat",
@@ -134,5 +134,7 @@
   "fit_europe": "Europe",
   "story_europe": "Europe, region by region",
   "story_europe_dek": "In the east four regions in five shrink; in the west, fewer than one in three",
-  "headline": "Population change across the world, Europe's regions and Italy's provinces"
+  "headline": "Population of the world",
+  "card_pin_hint": "Click to keep this card on screen",
+  "card_unpin": "Unpin"
 }

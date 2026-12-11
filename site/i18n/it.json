@@ -95,7 +95,7 @@
   "legend_title_relative": "Variazione rispetto al mondo",
   "card_measure": "{measure}",
   "card_measure_relative": "{measure}, rispetto al mondo",
-  "card_hint": "Passa sopra o tocca un luogo per vederne i dati.",
+  "card_hint": "Passa sopra o tocca un luogo per vederne i dati; clicca per tenerli sullo schermo.",
   "source_world_country": "Paese · World Population Prospects dell'ONU",
   "source_europe_nuts2": "Regione NUTS 2 · Eurostat",
   "source_europe_nuts3": "Regione NUTS 3 · Eurostat",
@@ -134,5 +134,7 @@
   "fit_europe": "l'Europa",
   "story_europe": "L'Europa regione per regione",
   "story_europe_dek": "A est calano quattro regioni su cinque; a ovest meno di una su tre",
-  "headline": "La variazione della popolazione nel mondo, nelle regioni europee e nelle province italiane"
+  "headline": "La popolazione del mondo",
+  "card_pin_hint": "Clicca per tenere la scheda sullo schermo",
+  "card_unpin": "Sblocca"
 }
