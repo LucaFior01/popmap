@@ -5,7 +5,9 @@ import type { MetricName } from "./metrics";
 import { SCOPE_CONFIG, SCOPES, type Scope } from "./scope";
 import { equivalentLevel, nearestYear } from "./zoom";
 
-export type MapType = "choropleth" | "cartogram";
+// "cartogram" scales each unit by its change (ADR 0012); "population" is the
+// contiguous cartogram whose areas are populations (ADR 0028).
+export type MapType = "choropleth" | "cartogram" | "population";
 export type ScaleType = "continuous" | "classed";
 export type Language = "en" | "it";
 
@@ -27,7 +29,7 @@ export interface ScopeOptions {
   levels: string[];
 }
 
-const MAPS: readonly MapType[] = ["choropleth", "cartogram"];
+const MAPS: readonly MapType[] = ["choropleth", "cartogram", "population"];
 const METRICS: readonly MetricName[] = ["index", "percent", "absolute", "rate"];
 const SCALES: readonly ScaleType[] = ["continuous", "classed"];
 const LANGUAGES: readonly Language[] = ["en", "it"];

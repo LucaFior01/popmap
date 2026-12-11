@@ -153,13 +153,15 @@ const FILE_URLS = import.meta.glob<string>("../data/*/*.json", {
   eager: true,
 });
 
-function fileUrl(scope: Scope, name: string): string {
+/** The URL of a file in site/data/<scope>/, as Vite publishes it. */
+export function dataFileUrl(scope: Scope, name: string): string {
   const url = FILE_URLS[`../data/${scope}/${name}`];
   if (url === undefined) throw new Error(`No file site/data/${scope}/${name}`);
   return url;
 }
 
-async function getJson<T>(url: string): Promise<T> {
+/** Download a JSON file, failing clearly on an HTTP error. */
+export async function getJson<T>(url: string): Promise<T> {
   const response = await fetch(url);
   if (!response.ok) throw new Error(`Could not load ${url}: HTTP ${response.status}`);
   return (await response.json()) as T;
@@ -175,11 +177,11 @@ const loaded = new Map<Scope, Promise<SiteData>>();
 
 async function load(scope: Scope): Promise<SiteData> {
   const [population, manifest] = await Promise.all([
-    getJson<PopulationFile>(fileUrl(scope, "population.json")),
-    getJson<Manifest>(fileUrl(scope, "manifest.json")),
+    getJson<PopulationFile>(dataFileUrl(scope, "population.json")),
+    getJson<Manifest>(dataFileUrl(scope, "manifest.json")),
   ]);
   const topologies = await Promise.all(
-    population.levels.map((level) => getJson<Topology>(fileUrl(scope, `${level}.topo.json`))),
+    population.levels.map((level) => getJson<Topology>(dataFileUrl(scope, `${level}.topo.json`))),
   );
   const units: Record<string, UnitFeature[]> = {};
   population.levels.forEach((level, i) => {
