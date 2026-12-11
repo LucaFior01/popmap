@@ -79,7 +79,7 @@
   "population_note": "Ogni area è disegnata in proporzione alla sua popolazione al {comparison}; i confinanti restano uniti, quindi le forme si deformano. I colori mostrano la variazione.",
   "population_loading": "Caricamento del cartogramma della popolazione…",
   "population_left_out": "{count} aree fuori dalla cornice della mappa non fanno parte di questo cartogramma.",
-  "dek": "Variazione media annua per paese, regione e provincia. Ingrandisci l'Europa e l'Italia per avere più dettaglio.",
+  "dek": "Per paese, regione e provincia. Ingrandisci l'Europa e l'Italia per avere più dettaglio.",
   "places": "Vai a",
   "theme": "Tema",
   "theme_light": "Chiaro",
