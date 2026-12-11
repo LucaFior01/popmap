@@ -3,8 +3,10 @@ from pathlib import Path
 import pytest
 
 from popmap.istat.demo_site import (
+    BALANCE_PAGE_URL,
     POS_PAGE_URL,
     DiscoveryError,
+    balance_municipal_url,
     offered_years,
     posas_municipal_url,
     reconstruction_municipal_url,
@@ -58,3 +60,17 @@ def test_reconstruction_url_ignores_the_other_files_on_the_page():
     assert reconstruction_municipal_url(page("ric.html")) == (
         "https://demo.istat.it/data/ricostruzione/PopolazioneEta-SingolaArea-Comuni.zip"
     )
+
+
+def test_balance_page_has_the_same_year_drop_down():
+    html = page("p02_2025.html")
+    assert offered_years(html, BALANCE_PAGE_URL) == list(range(2019, 2026))
+    assert year_page_url(html, 2021, BALANCE_PAGE_URL) == "https://demo.istat.it/app/?i=P02&a=2021"
+
+
+def test_balance_url_is_the_municipal_file_of_the_year():
+    html = page("p02_2025.html")
+    url = balance_municipal_url(html, BALANCE_PAGE_URL, 2025)
+    assert url == "https://demo.istat.it/data/p2/P2_2025_it_Comuni.zip"
+    with pytest.raises(DiscoveryError, match="2024"):
+        balance_municipal_url(html, BALANCE_PAGE_URL, 2024)
