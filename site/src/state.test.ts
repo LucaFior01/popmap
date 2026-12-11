@@ -7,10 +7,10 @@ const DEFAULTS = defaultState(YEARS, "en");
 describe("URL state", () => {
   const states: AppState[] = [
     DEFAULTS,
-    { base: 2010, comparison: 2003, map: "choropleth", metric: "percent", relative: true, scale: "classed",
-      lang: "it", focus: "italy", view: { lon: 12.5, lat: 42, zoom: 12.25 } },
+    { base: 2003, comparison: 2010, map: "choropleth", metric: "percent", relative: true, scale: "classed",
+      lang: "it", focus: "italy", view: { lon: 12.5, lat: 42, zoom: 12.25 }, fit: "south" },
     { base: 1951, comparison: 2026, map: "population", metric: "index", relative: false,
-      scale: "continuous", lang: "en", focus: "europe", view: null },
+      scale: "continuous", lang: "en", focus: "europe", view: null, fit: null },
   ];
 
   it.each(states)("round-trips %o", (state) => {
@@ -28,6 +28,15 @@ describe("URL state", () => {
   it("opens links from before the continuous map on the place they named", () => {
     const old = decodeState("scope=italy&b=2002&t=2026&level=province", YEARS, DEFAULTS);
     expect([old.focus, old.view, old.base, old.comparison]).toEqual(["italy", null, 2002, 2026]);
+  });
+
+  it("swaps the years of a link that compared backwards (ADR 0037)", () => {
+    const old = decodeState("b=2010&t=2003", YEARS, DEFAULTS);
+    expect([old.base, old.comparison]).toEqual([2003, 2010]);
+  });
+
+  it("ignores an unknown fitted region", () => {
+    expect(decodeState("fit=mars", YEARS, DEFAULTS).fit).toBeNull();
   });
 
   it("opens old links with the absolute measure on the default measure", () => {
