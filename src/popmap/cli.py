@@ -35,6 +35,7 @@ from popmap.istat.adapter import IstatAdapter
 from popmap.istat.boundaries import GENERALISED_FILE, BoundaryError
 from popmap.istat.census import CENSUS_DIR, CensusFormatError, fetch_census
 from popmap.istat.demo_site import DiscoveryError
+from popmap.istat.intercensal import INTERCENSAL_DIR, IntercensalFormatError, fetch_intercensal
 from popmap.istat.posas import PosasFormatError
 from popmap.istat.reconstruction import ReconstructionFormatError
 from popmap.istat.sardinia_codes import SARDINIA_FILE, SardiniaCodesError
@@ -74,6 +75,7 @@ SOURCE_PROBLEMS = (
     CrosswalkError,
     SardiniaCodesError,
     CensusFormatError,
+    IntercensalFormatError,
     WppFormatError,
     NaturalEarthFormatError,
     WorldAdapterError,
@@ -232,6 +234,20 @@ def run_fetch_census() -> int:
     return 0
 
 
+def run_fetch_intercensal() -> int:
+    """Download the yearly reconstructions 1982-2001 once and keep them (ADR 0016)."""
+    tables = fetch_intercensal(ThrottledClient())
+    for period, table in tables.items():
+        totals = table.groupby("year")["population"].sum()
+        first, last = totals.index.min(), totals.index.max()
+        print(
+            f"  reconstruction {period}: {table['municipality_code'].nunique():,} municipalities, "
+            f"Italy {totals[first]:,} in {first}, {totals[last]:,} in {last}"
+        )
+    print(f"Written to {INTERCENSAL_DIR}/. Commit it: `popmap build` reads it from there.")
+    return 0
+
+
 def print_artefacts(manifest: dict[str, Any], folder: Path) -> None:
     """One line per exported file, with its size."""
     for name, record in manifest["artefacts"].items():
@@ -361,6 +377,11 @@ def main(argv: list[str] | None = None) -> int:
         "fetch-census",
         help=f"download the 1951-2001 census series into {CENSUS_DIR}/ (one slow SDMX request)",
     )
+    commands.add_parser(
+        "fetch-intercensal",
+        help=f"download the yearly reconstructions 1982-2001 into {INTERCENSAL_DIR}/ "
+        "(a 27 MB file and one SDMX request)",
+    )
     # Not part of `build`: areas change only with the geography (ADR 0039).
     commands.add_parser(
         "areas",
@@ -380,6 +401,8 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.command == "fetch-census":
             return run_fetch_census()
+        if args.command == "fetch-intercensal":
+            return run_fetch_intercensal()
         if args.command == "areas":
             return run_areas()
         if args.command == "cartograms":

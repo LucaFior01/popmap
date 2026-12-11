@@ -1,6 +1,6 @@
 # 0014. History before 2002: ISTAT's census series on today's boundaries, kept in the repository
 
-Status: Accepted (10 December 2026), as proposed.
+Status: Accepted (10 December 2026), as proposed. Extended by ADR 0016, which adds the yearly reconstructions 1982–2001; the map then shows only the censuses before 1982.
 
 ## Context
 

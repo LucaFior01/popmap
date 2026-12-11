@@ -38,7 +38,7 @@ const SVG = "http://www.w3.org/2000/svg";
 /**
  * A small line of the unit's population in every year its source has, with
  * dots on the base and comparison years. Years are placed by date, so the
- * census decades before 2002 are spread out as they should be.
+ * census decades before 1982 are spread out as they should be.
  */
 function sparkline(unit: UnitView, state: AppState): SVGSVGElement | null {
   const { table } = unit.layer;
