@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decadeTicks, fractionOf, slidePeriod, stepYear, yearAtFraction } from "./timeline";
+import { decadeTicks, playPace, fractionOf, slidePeriod, stepYear, yearAtFraction } from "./timeline";
 
 const ALL = Array.from({ length: 77 }, (_, i) => 1950 + i); // 1950–2026
 const GAPPY = [1951, 1961, 1971, 2002, 2003, 2004];
@@ -31,5 +31,11 @@ describe("the period timeline (ADR 0037)", () => {
 
   it("marks the decades", () => {
     expect(decadeTicks(ALL)).toEqual([1950, 1960, 1970, 1980, 1990, 2000, 2010, 2020]);
+  });
+
+  it("plays a few census steps slowly and a long yearly run quickly", () => {
+    expect(playPace(3)).toEqual({ stepMs: 2200, tweenMs: 900 });
+    expect(playPace(24)).toEqual({ stepMs: 667, tweenMs: 367 });
+    expect(playPace(73).stepMs).toBe(300);
   });
 });
