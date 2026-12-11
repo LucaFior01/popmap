@@ -19,7 +19,7 @@ import { markLegend, renderLegend } from "./legend";
 import { MapCanvas, type Content, type LayerContent, type Palette } from "./map";
 import { spansBreak, type ColourMetric } from "./metrics";
 import { boxesOverlap, fitBox, panBy, pixelsPerRadian, placeAt, visibleBox, worldScale, type Frame, type GeoView } from "./projection";
-import { POPULATION_LEVEL, SCOPES, type Scope } from "./scope";
+import { POPULATION_LEVEL, SCOPES, WIDER_PLACE, type Scope } from "./scope";
 import { type AppState, type Language, type MapType, type ScaleType, decodeState, defaultState, encodeState } from "./state";
 import { THEME_CHOICES, resolveTheme, storeChoice, storedChoice, watchSystemTheme, type ThemeChoice } from "./theme";
 import { colourScaleFor, layerExists, totalIndex, unitViews, type LayerData, type UnitView } from "./view";
@@ -172,15 +172,31 @@ function start(world: SiteData): void {
     return layer === undefined ? Number.NaN : totalIndex(layer.table, layer.features, state.base, state.comparison);
   };
 
-  /** The population cartogram of the place in focus, or null while it downloads (ADR 0028). */
+  /**
+   * The place the population cartogram shows: the one in focus if its
+   * figures cover both years, else the nearest wider one that does. Europe
+   * starts in 2014, so a period from 1950 zoomed on Europe shows the world's
+   * cartogram rather than nothing, and a note says so.
+   */
+  function cartogramPlace(): Scope {
+    let place: Scope | null = state.focus;
+    while (place !== null) {
+      const layer = layers.get(`${place}:${POPULATION_LEVEL[place]}`);
+      if (layer !== undefined && exists(layer.spec)) return place;
+      place = WIDER_PLACE[place];
+    }
+    return "world";
+  }
+
+  /** The population cartogram of `cartogramPlace`, or null while it downloads (ADR 0028). */
   function populationFile(): CartogramFile | null {
-    const scope = state.focus;
+    const scope = cartogramPlace();
     const found = cartograms.get(scope);
     if (found !== undefined) return found;
     loadCartogram(scope, POPULATION_LEVEL[scope])
       .then((file) => {
         cartograms.set(scope, file);
-        if (state.map === "population" && state.focus === scope) render(0);
+        if (state.map === "population" && cartogramPlace() === scope) render(0);
       })
       .catch((error: unknown) => {
         cartogramError = true;
@@ -196,17 +212,18 @@ function start(world: SiteData): void {
     const worldLayer = layers.get("world:country");
     if (state.map === "population") {
       const file = populationFile();
-      const layer = layers.get(`${state.focus}:${POPULATION_LEVEL[state.focus]}`);
+      const place = cartogramPlace();
+      const layer = layers.get(`${place}:${POPULATION_LEVEL[place]}`);
       if (file !== null && layer !== undefined && exists(layer.spec)) {
         const units = unitViews(layer, state, () => false, worldLayer);
-        return { layers: [], scale, cartogram: false, population: { file, base: state.base, comparison: state.comparison, units } };
+        return { layers: [], scale, population: { file, base: state.base, comparison: state.comparison, units } };
       }
     }
     const shown: LayerContent[] = LAYERS.filter(exists).map((spec) => {
       const layer = layers.get(spec.id) as LayerData;
       return { spec, units: unitViews(layer, state, exists, worldLayer) };
     });
-    return { layers: shown, scale, cartogram: state.map === "cartogram", population: null };
+    return { layers: shown, scale, population: null };
   }
 
   /** Units on screen now: of the layers more than half faded in, or of the population cartogram. */
@@ -233,7 +250,7 @@ function start(world: SiteData): void {
       const scopeLayers = LAYERS.filter((l) => l.scope === scope);
       const inView = scope === "world" || visible === null || boxesOverlap(PLACES[scope], visible);
       const onScreen = population
-        ? state.focus === scope
+        ? cartogramPlace() === scope
         : scope === "world" || (inView && scopeLayers.some((l) => exists(l) && tierOpacity(l.tier, scale) > 0.5));
       if (onScreen) {
         for (const note of data.population.breaks) {
@@ -253,9 +270,13 @@ function start(world: SiteData): void {
     }
     // Regions without figures are left out and show their country; only countries are hatched.
     if (unitsOnScreen().some((u) => !u.hasData && u.layer.spec.tier === 0)) lines.push(t(lang, "no_data_note"));
-    if (state.map === "cartogram") lines.push(t(lang, "cartogram_note"));
     if (population) {
-      const file = cartograms.get(state.focus);
+      const shown = cartogramPlace();
+      if (shown !== state.focus) {
+        const name = (place: Scope) => t(lang, `scope_${place}` as StringKey);
+        lines.push(t(lang, "population_wider", { place: name(state.focus), shown: name(shown) }));
+      }
+      const file = cartograms.get(shown);
       const label = (year: number) => dateLabel(lang, year);
       if (file === undefined) lines.push(t(lang, cartogramError ? "load_error" : "population_loading"));
       else {
@@ -326,7 +347,7 @@ function start(world: SiteData): void {
     const view = canvas.view;
     const centre = placeAt(view, canvas.size, [canvas.size.width / 2, canvas.size.height / 2]);
     const place =
-      state.map === "population" ? state.focus : centre === null ? "world" : placeOf(centre, pixelsPerRadian(view, canvas.size));
+      state.map === "population" ? cartogramPlace() : centre === null ? "world" : placeOf(centre, pixelsPerRadian(view, canvas.size));
     for (const button of all("[data-place]")) button.setAttribute("aria-current", String(button.dataset["place"] === place));
   }
 
@@ -435,7 +456,13 @@ function start(world: SiteData): void {
       const map = button.dataset["map"] as MapType;
       if (map === state.map) return;
       hovered = null;
-      update({ map });
+      // The cartogram opens on the whole world, whatever the zoom: zooming
+      // between places is the colour map's (ADR 0029). The place buttons still
+      // pick Europe's or Italy's cartogram.
+      if (map === "population") {
+        update({ map, focus: "world" });
+        canvas.resetFlat();
+      } else update({ map });
     });
   }
   for (const button of all("[data-place]")) {
