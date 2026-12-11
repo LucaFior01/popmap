@@ -1,6 +1,6 @@
 # 0037. One period timeline, and stories that jump to a period and place
 
-Status: Proposed (11 December 2026). The owner approved the control and the list of stories on 11 December 2026, and asked that each story fit the colours to what it shows.
+Status: Accepted (11 December 2026). The owner approved the control and the list of stories on 11 December 2026, and asked that each story fit the colours to what it shows.
 
 ## Context
 
