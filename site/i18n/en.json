@@ -110,5 +110,6 @@
   "about_section": "{place}",
   "about_how": "How the map works",
   "about_how_value": "One map shows three sources. The world's countries come from the UN; zooming into Europe, Eurostat's NUTS regions fade in, and zooming into Italy, ISTAT's regions and provinces. A source appears only if it has figures for both chosen years. Colours show the average change per year by default, on a scale whose two sides each reach their own extreme, so the legend's middle is not always centred.",
-  "population_wider": "{place} has no figures for both of these years, so the cartogram shows {shown} instead."
+  "population_wider": "{place} has no figures for both of these years, so the cartogram shows {shown} instead.",
+  "place_no_figures": "No figures for both of these years"
 }
