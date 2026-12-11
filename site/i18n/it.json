@@ -64,9 +64,9 @@
   "about_intro_italy": "La mappa mostra come è cambiata la popolazione residente al 1° gennaio tra due anni. Ogni anno è riportato sui confini al {reference}: i comuni che si sono fusi sono sommati negli anni precedenti, e un comune che ha cambiato provincia è contato sempre nella provincia attuale.",
   "about_intro_europe": "La mappa mostra come è cambiata la popolazione residente al 1° gennaio tra due anni, per paese e per regione NUTS, secondo i dati di Eurostat. Ogni anno è mostrato sulle regioni NUTS {reference}. L'Italia vi compare per regioni NUTS; la mappa dell'Italia usa le province dell'ISTAT.",
   "about_intro_world": "La mappa mostra come è cambiata la popolazione al 1° gennaio tra due anni, paese per paese. L'ONU riporta ogni anno sui confini attuali: la Germania prima del 1990 comprende entrambi gli stati tedeschi, e i paesi dell'ex Unione Sovietica sono separati dal 1950. I confini sulla mappa non esprimono alcuna opinione sullo status di un territorio.",
-  "about_concept_value_italy": "Popolazione residente al 1° gennaio, totale, dai dati comunali dell'ISTAT sommati per provincia e regione.",
+  "about_concept_value_italy": "Popolazione residente, totale: alla data del censimento per il 1951–2001 e al 1° gennaio dal 2002, dai dati comunali dell'ISTAT sommati per province e regioni.",
   "about_concept_value_europe": "Popolazione residente al 1° gennaio, totale, dai dati Eurostat per regione NUTS 3; le regioni NUTS 2 e i paesi ne sono la somma.",
-  "about_concept_value_world": "Popolazione al 1° gennaio, totale, dalle World Population Prospects dell'ONU (stime, e la variante media di proiezione per gli anni più recenti).",
+  "about_concept_value_world": "Popolazione al 1° gennaio, totale, come stimata nel World Population Prospects dell'ONU (stime, e la variante media di proiezione per gli anni più recenti). L'ONU preferisce i conteggi della popolazione presente (de facto) a quelli dei residenti, quindi per alcuni paesi, tra cui l'Italia, i suoi dati differiscono da quelli dell'istituto statistico nazionale.",
   "about_reference_value_italy": "Regioni e province ISTAT (incluse città metropolitane e liberi consorzi comunali) al {reference}.",
   "about_reference_value_europe": "Le regioni NUTS {reference} di Eurostat, con i confini GISCO in scala 1:20 milioni.",
   "about_reference_value_world": "Paesi e aree delle World Population Prospects {reference} dell'ONU, con i confini di Natural Earth in scala 1:50 milioni.",
@@ -136,5 +136,13 @@
   "story_europe_dek": "A est calano quattro regioni su cinque; a ovest meno di una su tre",
   "headline": "Dove vivono le persone",
   "card_pin_hint": "Clicca per tenere la scheda sullo schermo",
-  "card_unpin": "Sblocca"
+  "card_unpin": "Sblocca",
+  "corrections": "Italia: escludi le correzioni censuarie",
+  "corrections_row": "Correzioni censuarie e anagrafiche",
+  "excluding_corrections": "{measure}, senza correzioni",
+  "card_excluding_corrections": "Senza le correzioni censuarie e anagrafiche dell'ISTAT: solo nascite, decessi e trasferimenti.",
+  "corrections_note": "La variazione dell'Italia esclude le correzioni censuarie e anagrafiche dell'ISTAT (dal 2019): conta solo nascite, decessi e trasferimenti. Gli altri luoghi sono come pubblicati.",
+  "unit_break_warning_italy": "Le correzioni censuarie e anagrafiche dell'ISTAT hanno cambiato quest'area dell'1% o più in un anno del periodo (l'anno al 1° gennaio {years}).",
+  "break_dots_note": "Le aree puntinate hanno un'interruzione di serie nel periodo: parte della variazione è una revisione del conteggio, non persone.",
+  "legend_break": "interruzione di serie"
 }

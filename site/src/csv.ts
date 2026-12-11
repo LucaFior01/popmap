@@ -1,7 +1,9 @@
 // The CSV download of the figures on screen (SPEC section 8.6): one row per
 // unit of every layer drawn at the current zoom (ADR 0029), for the current
 // base and comparison years. Units without a figure in one of the years
-// have empty cells.
+// have empty cells. The measures are the published figures' change; the
+// last column gives ISTAT's census and registry corrections in the period
+// (ADR 0036), 0 for sources that report none, so a reader can take them out.
 
 import { t } from "./i18n";
 import { annualisedRate, index, metricValue, percentChange, relativeIndex } from "./metrics";
@@ -31,13 +33,14 @@ export function tableCsv(
     "index",
     "annualised_rate",
     "index_relative_to_world",
+    "census_registry_corrections",
   ];
   const lines = units.map((u) => {
     const [tb, tc] = [u.layer.table.time(b), u.layer.table.time(c)];
     const cells = [u.layer.spec.id, quote(name(u)), u.feature.properties.code];
     if (!u.hasData) {
       const known = (p: number) => (Number.isFinite(p) ? String(p) : "");
-      return [...cells, known(u.pBase), known(u.pComparison), "", "", "", "", ""].join(",");
+      return [...cells, known(u.pBase), known(u.pComparison), "", "", "", "", "", ""].join(",");
     }
     const rate = annualisedRate(u.pBase, u.pComparison, tb, tc);
     return [
@@ -49,6 +52,7 @@ export function tableCsv(
       index(u.pBase, u.pComparison).toFixed(4),
       Number.isFinite(rate) ? rate.toFixed(6) : "",
       relativeIndex(index(u.pBase, u.pComparison), worldIndex).toFixed(4),
+      String(u.layer.table.correctionsBetween(u.unitId, b, c)),
     ].join(",");
   });
   return [header.join(","), ...lines].join("\n") + "\n";

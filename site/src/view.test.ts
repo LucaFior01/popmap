@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { PopulationTable, type PopulationFile, type UnitFeature } from "./data";
 import { LAYERS, type LayerSpec } from "./layers";
 import { defaultState } from "./state";
-import { colourScaleFor, drawnFeatures, layerExists, unitViews, yearsForScale, yearsOnSide, type LayerData } from "./view";
+import { colourScaleFor, drawnFeatures, hasBreak, layerExists, periodPopulations, unitViews, yearsForScale, yearsOnSide, type LayerData } from "./view";
 
 function layer(id: string, years: number[], units: Record<string, number[]>, codes?: Record<string, string>): LayerData {
   const spec = LAYERS.find((l) => l.id === id) as LayerSpec;
@@ -106,5 +106,46 @@ describe("Italy in the Europe layers", () => {
     const units = unitViews(world, state, () => true, world);
     // The world as a whole did not change, so relative equals plain.
     expect(units.map((u) => Math.round(u.value))).toEqual([110, 90]);
+  });
+});
+
+describe("leaving ISTAT's census and registry corrections out (ADR 0036)", () => {
+  // 1,000 people in 2019, 1,040 in 2021, of which +30 were corrections in 2020 and +5 in 2021.
+  const file: PopulationFile = {
+    format: 2,
+    scope: "italy",
+    scheme: "istat",
+    reference_version: "2026-01-01",
+    levels: ["province"],
+    observations: [2019, 2020, 2021].map((year) => ({ year, ref_date: `${year}-01-01`, concept: "resident", series: "posas", flags: [] })),
+    breaks: [],
+    units: [
+      { id: "p", level: "province", values: [1000, 1030, 1040], corrections: [0, 30, 35], flags: { "1": ["break"] } },
+      { id: "q", level: "province", values: [500, 495, 490] },
+    ],
+  };
+  const table = new PopulationTable(file);
+
+  it("takes the period's corrections off the later date, in either direction", () => {
+    expect(table.correctionsBetween("p", 2019, 2021)).toBe(35);
+    expect(table.correctionsBetween("p", 2021, 2020)).toBe(5);
+    expect(periodPopulations(table, "p", 2019, 2021, true)).toEqual([1000, 1005]);
+    expect(periodPopulations(table, "p", 2021, 2019, true)).toEqual([1005, 1000]);
+    expect(periodPopulations(table, "p", 2019, 2021, false)).toEqual([1000, 1040]);
+    expect(periodPopulations(table, "q", 2019, 2021, true)).toEqual([500, 490]);
+  });
+
+  it("keeps index(b, t) × index(t, b) = 100²", () => {
+    const [b1, t1] = periodPopulations(table, "p", 2019, 2021, true) ?? [Number.NaN, Number.NaN];
+    const [b2, t2] = periodPopulations(table, "p", 2021, 2019, true) ?? [Number.NaN, Number.NaN];
+    expect(((t1 / b1) * 100 * (t2 / b2) * 100)).toBeCloseTo(10_000, 9);
+  });
+
+  it("marks a break only while the corrections are counted", () => {
+    const state = { ...defaultState([2019, 2020, 2021], "en"), base: 2019, comparison: 2021 };
+    expect(hasBreak(table, "p", state)).toBe(true);
+    expect(hasBreak(table, "p", { ...state, corrections: true })).toBe(false);
+    expect(hasBreak(table, "p", { ...state, base: 2020 })).toBe(false);
+    expect(hasBreak(table, "q", state)).toBe(false);
   });
 });

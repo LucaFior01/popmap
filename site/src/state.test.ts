@@ -7,9 +7,9 @@ const DEFAULTS = defaultState(YEARS, "en");
 describe("URL state", () => {
   const states: AppState[] = [
     DEFAULTS,
-    { base: 2003, comparison: 2010, map: "choropleth", metric: "percent", relative: true, scale: "classed",
+    { base: 2003, comparison: 2010, map: "choropleth", metric: "percent", relative: true, corrections: true, scale: "classed",
       lang: "it", focus: "italy", view: { lon: 12.5, lat: 42, zoom: 12.25 }, fit: "south" },
-    { base: 1951, comparison: 2026, map: "population", metric: "index", relative: false,
+    { base: 1951, comparison: 2026, map: "population", metric: "index", relative: false, corrections: false,
       scale: "continuous", lang: "en", focus: "europe", view: null, fit: null },
   ];
 
