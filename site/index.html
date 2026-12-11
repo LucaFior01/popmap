@@ -24,6 +24,7 @@
           <button type="button" data-place="italy" data-i18n="scope_italy">Italy</button>
         </nav>
         <div id="notes" class="notes" aria-live="polite"></div>
+        <p id="fit-note" class="fit-note" hidden><span id="fit-text"></span> <button type="button" id="fit-reset" data-i18n="fit_reset">Use the whole map's scale</button></p>
       </header>
 
       <div class="corner">
@@ -55,19 +56,19 @@
           <svg class="icon-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" /></svg>
           <svg class="icon-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" /></svg>
         </button>
-        <div class="timeline">
-          <div class="timeline-labels">
-            <span><span class="timeline-key" data-i18n="base_year">Base year</span> <strong id="base-label"></strong></span>
-            <span><span class="timeline-key" data-i18n="comparison_year">Comparison year</span> <strong id="comparison-label"></strong></span>
-          </div>
-          <div class="dual-range" id="dual-range">
-            <div class="dual-track"><div class="dual-fill" id="range-fill"></div></div>
-            <input type="range" id="base-range" data-i18n-label="base_year" aria-label="Base year" />
-            <input type="range" id="comparison-range" data-i18n-label="comparison_year" aria-label="Comparison year" />
-          </div>
-          <div class="timeline-ends"><span id="first-year"></span><span id="last-year"></span></div>
-        </div>
+        <!-- Built by timeline.ts: one track, a start and an end handle (ADR 0037). -->
+        <div class="timeline" id="timeline" role="group" data-i18n-label="period" aria-label="Period"></div>
         <div class="dock-sep" aria-hidden="true"></div>
+        <div class="stories">
+          <button type="button" id="open-stories" class="chip stories-button" aria-expanded="false" aria-controls="stories-menu">
+            <span data-i18n="stories">Stories</span>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 14l5-5 5 5" /></svg>
+          </button>
+          <div id="stories-menu" class="panel stories-menu" hidden>
+            <p class="stories-title" data-i18n="stories_title">Stories</p>
+            <ul id="stories-list"></ul>
+          </div>
+        </div>
         <div class="seg seg-text" role="group" data-i18n-label="map_type" aria-label="Map type">
           <button type="button" data-map="choropleth" data-i18n="map_choropleth">Map</button>
           <button type="button" data-map="population" data-i18n="map_population">Population</button>
