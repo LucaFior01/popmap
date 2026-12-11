@@ -1,6 +1,6 @@
 # 0016. Yearly figures 1982–2001 from ISTAT's intercensal reconstructions
 
-Status: Proposed (11 December 2026). Mad asked for it on 11 December 2026, so that periods in the 1980s and 1990s have more than two or three points.
+Status: Accepted (11 December 2026). Mad asked for it on 11 December 2026, so that periods in the 1980s and 1990s have more than two or three points, and approved the merge the same day.
 
 ## Context
 

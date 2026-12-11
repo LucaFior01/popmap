@@ -21,7 +21,7 @@ Status values: **Proposed** (written, waiting for the owner's agreement), **Acce
 | [0013](0013-front-end-design.md) | Front end: plain TypeScript and D3, colour scale, "relative to Italy" | Accepted |
 | [0014](0014-census-history-source.md) | History before 2002: ISTAT's census series on today's boundaries, kept in the repository | Accepted, extended by 0016 |
 | [0015](0015-census-dates-and-slider.md) | Census years on the map: exact dates, a snapping slider, no interpolation | Accepted, amended by 0016 |
-| [0016](0016-yearly-reconstructions-1982-2001.md) | Yearly figures 1982–2001 from ISTAT's intercensal reconstructions | Proposed |
+| [0016](0016-yearly-reconstructions-1982-2001.md) | Yearly figures 1982–2001 from ISTAT's intercensal reconstructions | Accepted |
 | 0017–0019 | Reserved for the history work (before 2002) | |
 | [0020](0020-scopes.md) | Scopes: World, Europe and Italy as separate maps | Proposed |
 | [0021](0021-world-scope-un-wpp.md) | World scope: UN World Population Prospects and Natural Earth shapes | Proposed |
