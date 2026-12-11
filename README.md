@@ -6,10 +6,9 @@ An interactive, bilingual (English and Italian) map of how population changed: o
 - **Europe**: NUTS 2 and NUTS 3 regions, 2014 to the latest year, from Eurostat, fading in as you zoom into Europe.
 - **Italy**: regions and provinces, from the 1951 census to today, from ISTAT: every ten years to 2001, then every year, fading in as you zoom into Italy.
 
-Pick a base year and a comparison year on the slider, then drag or press Play. Three views:
+Pick a base year and a comparison year on the slider, then drag or press Play. Two views:
 
 - **Map**: each place coloured by its change since the base year, by default as an average growth rate per year (also as a % change or an index, optionally relative to the world), on a scale whose two sides each reach their own extreme.
-- **Change**: each unit drawn at its true shape in the base year, then inflated or deflated so its area is proportional to its population change. Thin outlines show the true shapes.
 - **Population**: a contiguous cartogram where each area is the population in the comparison year, for the world, Europe or Italy.
 
 There is a light, a dark and a system theme, and the map can be embedded in another page (below).
@@ -96,7 +95,7 @@ The published data are ISTAT's, changed as follows: re-expressed on the 1 Januar
 - **The latest year is an estimate.** ISTAT's 1 January 2026 figures are provisional and marked as such.
 - **Partial transfers of territory are not split.** When part of a municipality moved to another (rare since 2002), its people stay where ISTAT counted them (ADR 0005). Only one such transfer crosses a province boundary: Posada and Budoni, 2011.
 - **Eurostat check, one adjustment.** Eurostat counts Montecopiolo and Sassofeltrio in Pesaro e Urbino until 2021, the map in Rimini throughout; the check adjusts for this (ADR 0010).
-- **Two cartograms.** "Change" is non-contiguous: shapes are scaled about their own centre by their change and may overlap or leave gaps (ADR 0012). "Population" is contiguous, Worldmapper-style: area is population in the comparison year, precomputed for every year (ADR 0028). In it, very small units (Singapore, Malta, some German city districts) cannot grow to their full size on the grid, Europe's overseas regions are left out, and it shows one of World, Europe and Italy at a time rather than zooming between them.
+- **The cartogram shows population, not change.** "Population" is contiguous, Worldmapper-style: area is population in the comparison year, precomputed for every year (ADR 0028); change is in the colours and in how far each shape spills over the base year's dashed outline. The earlier non-contiguous cartogram sized by change was removed (ADR 0032). In the cartogram, very small units (Singapore, Malta, some German city districts) cannot grow to their full size on the grid, Europe's overseas regions are left out, and it shows one of World, Europe and Italy at a time rather than zooming between them.
 - **Detail depends on the period.** Europe's regions exist only for 2014–2025 and Italy's for the censuses from 1951 and every year from 2002; for other periods the map stays at country level there, and says so (ADR 0029).
 - **The two sides of the colour scale differ.** Each side reaches its own extreme (ADR 0030), so the same depth of orange and of purple can mean different amounts. The legend is drawn to scale and the card gives the number.
 - **Sardinia** is not checked province by province against Eurostat, as its 2026 provinces do not match Eurostat's regions; it is checked as a whole.
