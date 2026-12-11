@@ -33,7 +33,7 @@ export function tableCsv(
     "index",
     "annualised_rate",
     "index_relative_to_world",
-    "census_registry_corrections",
+    "statistical_adjustments",
   ];
   const lines = units.map((u) => {
     const [tb, tc] = [u.layer.table.time(b), u.layer.table.time(c)];
