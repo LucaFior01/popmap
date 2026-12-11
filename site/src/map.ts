@@ -54,6 +54,7 @@ export interface Palette {
   noData: string;
   noDataLine: string;
   ghost: string;
+  breakDot: string; // the dots over a unit whose series breaks within the period (ADR 0035)
 }
 
 /** One layer to draw: its units for the current years, all sharing one colour scale. */
@@ -120,6 +121,7 @@ export class MapCanvas {
   private content: Content | null = null;
   private palette: Palette | null = null;
   private hatch: CanvasPattern | null = null;
+  private dots: CanvasPattern | null = null;
 
   // Projected outlines, rebuilt when the view or the content changes.
   private paths = new Map<string, Path2D | null>();
@@ -138,7 +140,6 @@ export class MapCanvas {
   // The population cartogram's shapes: the morph runs from `shapesFrom` to `shapesTo`.
   private shapesFrom = new Map<string, CartogramShape>();
   private shapesTo = new Map<string, CartogramShape>();
-  private ghostShapes = new Map<string, CartogramShape>();
   private shapesKey = "";
 
   private hovered: UnitView | null = null;
@@ -244,6 +245,7 @@ export class MapCanvas {
   setPalette(palette: Palette): void {
     this.palette = palette;
     this.hatch = this.makeHatch(palette);
+    this.dots = this.makeDots(palette);
     this.invalidate();
   }
 
@@ -278,7 +280,6 @@ export class MapCanvas {
       // Morph from the shapes on screen, unless this is a different file.
       this.shapesFrom = sameFile && animate ? shapesOnScreen : next;
       this.shapesTo = next;
-      this.ghostShapes = yearShapes(population.file, population.base);
       if (!sameFile) this.flat = { x: 0, y: 0, zoom: 1 };
       this.shapesKey = key;
     } else {
@@ -539,6 +540,27 @@ export class MapCanvas {
     return pattern;
   }
 
+  /**
+   * Small dots on a clear background, laid over a unit's colour when its
+   * series breaks within the period (ADR 0035): the colour still reads,
+   * and the dots say part of the change may be a revision, not people.
+   */
+  private makeDots(palette: Palette): CanvasPattern | null {
+    const tile = document.createElement("canvas");
+    const size = Math.round(5 * (window.devicePixelRatio || 1));
+    tile.width = size;
+    tile.height = size;
+    const context = tile.getContext("2d");
+    if (context === null) return null;
+    context.fillStyle = palette.breakDot;
+    context.beginPath();
+    context.arc(size / 2, size / 2, size / 6, 0, 2 * Math.PI);
+    context.fill();
+    const pattern = this.context.createPattern(tile, "repeat");
+    pattern?.setTransform(new DOMMatrix([1 / this.ratio, 0, 0, 1 / this.ratio, 0, 0]));
+    return pattern;
+  }
+
   private fillFor(key: string, now: number): string | CanvasPattern {
     const colour = this.colourAt(key, now);
     if (colour === undefined || colour === "") return this.hatch ?? this.palette?.noData ?? "#ccc";
@@ -647,6 +669,10 @@ export class MapCanvas {
         const unitKey = `${layer.spec.id}|${unit.unitId}`;
         context.fillStyle = this.fillFor(unitKey, now);
         context.fill(outline);
+        if (unit.broken && this.dots !== null) {
+          context.fillStyle = this.dots;
+          context.fill(outline);
+        }
         if (opacity > 0.5) this.hits.push({ unit, path: outline, transform: null });
       }
       if (layer.spec.tier > 0) {
@@ -735,6 +761,7 @@ export class MapCanvas {
       geoPath(null, outline as unknown as CanvasRenderingContext2D)(shape);
       context.fillStyle = this.fillFor(`pop|${id}`, now);
       context.fill(outline);
+      // No dots here: on small shapes they read as noise; the card names the break (ADR 0035).
       context.strokeStyle = palette.borderFine;
       context.lineWidth = 0.6 / k;
       context.stroke(outline);
@@ -745,13 +772,6 @@ export class MapCanvas {
         context.stroke(outline);
       }
     }
-    // The base year's cartogram, dashed on top: growth shows as a shape spilling over its outline.
-    context.strokeStyle = palette.ghost;
-    context.lineWidth = 0.8 / k;
-    context.setLineDash([3 / k, 3 / k]);
-    context.beginPath();
-    for (const shape of this.ghostShapes.values()) path(shape);
-    context.stroke();
     context.restore();
   }
 }

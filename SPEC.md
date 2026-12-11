@@ -1,6 +1,6 @@
 # Italian population change map: specification
 
-Version 1.9, 11 December 2026. Written for Claude Code. Read the whole file before writing any code.
+Version 1.10, 11 December 2026. Written for Claude Code. Read the whole file before writing any code.
 
 Changes in 1.1, after the data-source checks recorded in ADRs 0001–0005: population now comes from ISTAT bulk files, with SDMX as a cross-check (section 5.1). Sardinia's reform took effect on 1 January 2026, giving 110 provinces (section 4.2). The reference municipality list comes from SITUAS at a fixed date (section 4.1).
 
@@ -16,9 +16,11 @@ Changes in 1.6: the contiguous cartogram stretch goal is built as a third map ty
 
 Changes in 1.7: the three scopes become layers of one continuous map, drawn on a canvas with an adaptive projection, whose detail fades in as you zoom (section 4.5, ADR 0029; supersedes ADR 0026). The colour scale is lopsided, shared by every layer, and the growth rate is the default measure (section 8.2, ADR 0030). The page is a full-bleed map with light, dark and system themes and an embed mode (section 8.7, ADR 0031).
 
-Changes in 1.9: Italy is yearly from 1982, from ISTAT's intercensal reconstructions 1982–1991 and 1992–2001 on 1 January; the censuses stay on the map up to 1981 (section 5.1, ADR 0016).
-
 Changes in 1.8: the non-contiguous change cartogram is removed; the population cartogram is the only cartogram (section 8.3, ADR 0032; supersedes ADR 0012) It opens on the world, and a place without figures for the period falls back to a wider one (ADR 0033).
+
+Changes in 1.9: the sources' figures are labelled with what they count: the UN's are mostly de facto (present) population, not resident (ADR 0034). A unit whose own series breaks within the period is dotted on the choropleth (the cartogram says it in the card); ISTAT's census and registry corrections of 1% or more in a year count as breaks (ADR 0035). ISTAT's yearly demographic balance is a fourth bulk download, and an option leaves its statistical adjustments (census and registry corrections) out of Italy's change (section 5.1, section 6, ADR 0036).
+
+Changes in 1.10: Italy is yearly from 1982, from ISTAT's intercensal reconstructions 1982–1991 and 1992–2001 on 1 January; the censuses stay on the map up to 1981 (section 5.1, ADR 0016).
 
 ## 0. How to work on this repo
 
@@ -121,7 +123,8 @@ Since 1.7 the site shows the scopes as layers of one map (ADR 0029). The world's
 - **Primary source: bulk files on `demo.istat.it`** (ADR 0002). The SDMX service cannot deliver the municipal table: the all-municipality request for one year timed out after 15 minutes, and the per-region request failed with a server error.
   - 2019 onward (permanent census): one file per year, `POSAS_<YYYY>_it_Comuni.zip`, linked from `https://demo.istat.it/app/?i=POS`.
   - 2002 to 2019 (intercensal reconstruction): one file, `PopolazioneEta-SingolaArea-Comuni.zip`, linked from `https://demo.istat.it/app/?i=RIC` (ADR 0007). It is coded on one later municipality list (7,914 municipalities), not on each year's list. Its 2019 is used only to check the join with POSAS; the map uses POSAS for 2019.
-  - 1951 to 2001 (censuses, ADR 0014): SDMX `DF_DCSS_POPRES_SERIES_TV_1`, one request for every area, on the same 7,914-municipality list. Downloaded once by `popmap fetch-census` and kept in `data/census/`, because the figures never change and the request takes minutes. Since 1.9 the map shows 1951–1981; the 1991 and 2001 counts only check the joins.
+  - 2019 onward, demographic balance (ADR 0036): one file per year, `P2_<YYYY>_it_Comuni.zip`, linked from `https://demo.istat.it/app/?i=P02`. Used only for its "Aggiustamento statistico": the census and registry corrections of each year, which the map can leave out of the change. The latest year is provisional and has none yet.
+  - 1951 to 2001 (censuses, ADR 0014): SDMX `DF_DCSS_POPRES_SERIES_TV_1`, one request for every area, on the same 7,914-municipality list. Downloaded once by `popmap fetch-census` and kept in `data/census/`, because the figures never change and the request takes minutes. Since 1.10 the map shows 1951–1981; the 1991 and 2001 counts only check the joins.
   - 1982 to 2001 (intercensal reconstructions, ADR 0016): 1982–1991 from `RICOSTRUZIONE_1982_1991_TUTTO.zip` on demo.istat.it (the 1981 census list), 1992–2001 from SDMX `164_305_DF_DCIS_RICPOPRES2001_23` (the 2001 census list). Downloaded once by `popmap fetch-intercensal` and kept in `data/intercensal/`. A break separates 1991 from 1992: the first reconstruction misses the 1991 census by up to 3% in a few provinces.
 - The bulk downloads are fully automated. File URLs are discovered from the links on those pages, not hard-coded. Every file's URL, retrieval time, size and SHA-256 checksum go into the manifest. The scheduled run detects new yearly files and revised files (changed checksum).
 - **Cross-check: SDMX REST** at `https://esploradati.istat.it/SDMXWS`. Dataflows `22_289_DF_DCIS_POPRES1_24` (2019 onward) and `164_164_DF_DCIS_RICPOPRES2011_24` (2002–2019). Use it for a few single-municipality queries per run only. Limit of 5 queries per minute per IP, with a block of one to two days if exceeded.
@@ -158,7 +161,9 @@ For base year b and comparison year t:
 
 t may be earlier than b. The metrics stay defined; label the view clearly.
 
-Break flag: if the interval between b and t spans a known series break, show a warning.
+Break flag: if the interval between b and t spans a known series break, show a warning. A unit whose own series breaks within the interval (Eurostat's `b`, or ISTAT's census and registry corrections of at least 1% of its population in one year) is dotted on the choropleth; on the cartogram the card and the notes say it (ADR 0035).
+
+Excluding statistical adjustments (Italy only, an option, ADR 0036): the corrections C made between the two dates are taken off the later date's population, so for b < t the index is (P_t − C) / P_b × 100, and for t < b it is P_t / (P_b − C) × 100.
 
 ## 7. Pipeline
 
@@ -254,9 +259,9 @@ TypeScript:
 
 ## 10. Roadmap after the PoC (design for it, do not build it)
 
-### 10.1 History back to 1861 (built from 1951 in 1.4, yearly from 1982 in 1.9)
+### 10.1 History back to 1861 (built from 1951 in 1.4, yearly from 1982 in 1.10)
 
-What was built: the censuses of 1951, 1961, 1971, 1981, 1991 and 2001, from ISTAT's SDMX series `DF_DCSS_POPRES_SERIES_TV_1`, which is already on today's municipalities (ADR 0014). Each figure keeps its census day; the slider snaps to the years that exist, with no interpolation; growth rates use the exact time between dates; a break separates the 2001 census from 1 January 2002 (ADR 0015). The table is downloaded once with `popmap fetch-census` and kept in `data/census/`. Since 1.9 the yearly reconstructions 1982–2001 replace the 1991 and 2001 censuses on the map (ADR 0016). Not built: 1861–1936 (scanned volumes only) and yearly figures for 1952–1981 (ISTAT reconstructs those only for the provinces of the time). The original notes follow.
+What was built: the censuses of 1951, 1961, 1971, 1981, 1991 and 2001, from ISTAT's SDMX series `DF_DCSS_POPRES_SERIES_TV_1`, which is already on today's municipalities (ADR 0014). Each figure keeps its census day; the slider snaps to the years that exist, with no interpolation; growth rates use the exact time between dates; a break separates the 2001 census from 1 January 2002 (ADR 0015). The table is downloaded once with `popmap fetch-census` and kept in `data/census/`. Since 1.10 the yearly reconstructions 1982–2001 replace the 1991 and 2001 censuses on the map (ADR 0016). Not built: 1861–1936 (scanned volumes only) and yearly figures for 1952–1981 (ISTAT reconstructs those only for the provinces of the time). The original notes follow.
 
 
 - ISTAT has published municipal census populations re-expressed on later boundaries (a current-boundary series for 1861-2011, and a documented reconstruction of 1951-2011 at 2011 boundaries). Find machine-readable versions, then chain 2011 boundaries to the reference geography with the crosswalk.

@@ -10,6 +10,13 @@
 // colours on declines that never happen. The legend is drawn to scale, so
 // the short side looks short.
 //
+// Within each side, colour follows the square root of the distance from
+// "no change" (ADR 0038). Rates are skewed: a few places (the Gulf states,
+// Equatorial Guinea) sit far beyond the rest in every period, and on a
+// linear ramp the typical place only reaches the pale part. The square root
+// keeps zero, sign and order, and spreads the values where most places sit;
+// the legend bar stays linear in value, so its colours bunch near zero.
+//
 // For a given base year the domain is fixed while the comparison year moves
 // (SPEC section 8.2, ADR 0027), so dragging shows change rather than
 // rescaling. One scale serves every layer of the map (ADR 0029), so a place
@@ -27,6 +34,11 @@ export interface ColourScale {
   colour: (value: number) => string;
   domain: [number, number, number]; // low, no change, high
   classes: number[]; // class boundaries for a classed scale; empty when continuous
+}
+
+/** Distance along a side of the ramp, 0 to 1, for a share of the side's range (ADR 0038). */
+export function ramp(share: number): number {
+  return Math.sqrt(Math.min(1, Math.max(0, share)));
 }
 // Values outside the domain take the colour at its end.
 
@@ -116,9 +128,9 @@ export function colourScale(domain: [number, number, number], type: ScaleType, t
   const [low, centre, high] = domain;
   const decline = piecewise(interpolateLab, RAMPS[theme].decline);
   const growth = piecewise(interpolateLab, RAMPS[theme].growth);
-  // Position on a side: 0 at no change, 1 at that side's end.
+  // Position on a side: 0 at no change, 1 at that side's end, on the square-root ramp.
   const position = (value: number): number =>
-    value < centre ? Math.min(1, (centre - value) / (centre - low)) : Math.min(1, (value - centre) / (high - centre));
+    ramp(value < centre ? (centre - value) / (centre - low) : (value - centre) / (high - centre));
   const classOf = (p: number): number => (Math.min(CLASSES_PER_SIDE - 1, Math.floor(p * CLASSES_PER_SIDE)) + 0.5) / CLASSES_PER_SIDE;
 
   const colour = (value: number): string => {
@@ -126,11 +138,13 @@ export function colourScale(domain: [number, number, number], type: ScaleType, t
     const p = type === "classed" ? classOf(position(value)) : position(value);
     return value < centre ? decline(p) : growth(p);
   };
+  // Classes are equal steps of the ramp, so in value they narrow towards no change.
   const classes: number[] = [];
   if (type === "classed") {
-    for (let i = 1; i < CLASSES_PER_SIDE; i += 1) classes.push(low + ((centre - low) * i) / CLASSES_PER_SIDE);
+    const step = (i: number) => (i / CLASSES_PER_SIDE) ** 2;
+    for (let i = CLASSES_PER_SIDE - 1; i >= 1; i -= 1) classes.push(centre - (centre - low) * step(i));
     classes.push(centre);
-    for (let i = 1; i < CLASSES_PER_SIDE; i += 1) classes.push(centre + ((high - centre) * i) / CLASSES_PER_SIDE);
+    for (let i = 1; i < CLASSES_PER_SIDE; i += 1) classes.push(centre + (high - centre) * step(i));
   }
   return { colour, domain, classes };
 }

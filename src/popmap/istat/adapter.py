@@ -22,6 +22,11 @@ Which figures are used (SPEC section 5.1, ADR 0007):
 
 Each table's list date is not assumed but found by `match_list_date`, because
 ISTAT is inconsistent about events that take effect on 1 January.
+
+Beside the populations, the adapter reports ISTAT's census and registry
+corrections from the yearly demographic balance (ADR 0036): the
+corrections of year Y are dated 1 January Y+1, the observation that ends
+the period they were made in.
 """
 
 import json
@@ -34,7 +39,7 @@ from popmap import build_crosswalk as step3
 from popmap import fetch_boundaries as step2
 from popmap import fetch_population as step1
 from popmap.adapter import OBSERVATION_COLUMNS, UNIT_COLUMNS, SourceMetadata
-from popmap.crosswalk import codes_in_force, match_list_date
+from popmap.crosswalk import CrosswalkError, codes_in_force, match_list_date
 from popmap.harmonise import to_reference
 from popmap.istat import census, demo_site, intercensal, sardinia_codes, situas
 from popmap.istat.boundaries import BOUNDARIES_PAGE_URL
@@ -72,10 +77,13 @@ SERIES_BREAKS: list[dict[str, object]] = [
     {
         "before": 2018,
         "after": 2019,
-        "en": "From 2019 figures come from the permanent census; up to 2018 from ISTAT's "
-        "intercensal reconstruction.",
-        "it": "Dal 2019 i dati provengono dal censimento permanente; fino al 2018 dalla "
-        "ricostruzione intercensuaria dell'ISTAT.",
+        "en": "Up to 2019 ISTAT's reconstruction spreads the 2011 census correction smoothly "
+        "over the years; from 2019 each year's change also includes that year's census and "
+        "registry corrections, which can be 1% or more in one year.",
+        "it": "Fino al 2019 la ricostruzione dell'ISTAT distribuisce la correzione del "
+        "censimento 2011 in modo uniforme negli anni; dal 2019 la variazione di ogni anno "
+        "comprende anche le correzioni censuarie e anagrafiche di quell'anno, che possono "
+        "superare l'1% in un solo anno.",
     },
 ]
 
@@ -249,6 +257,44 @@ class IstatAdapter:
                 f"only in the list {sorted(expected - found)[:5]}"
             )
         return observations(table, period.list_date, "reconstruction", is_estimate=False)
+
+    def corrections(self) -> pd.DataFrame:
+        """Census and registry corrections of each balance year, dated on the next 1 January.
+
+        Only years whose next 1 January is on the map: the latest balance is
+        provisional and has no corrections yet (0), which is also what the
+        estimate for the next 1 January contains.
+        """
+        return self._balance_observations("correction", next_year=True)
+
+    def balance_ends(self) -> pd.DataFrame:
+        """The balance's population on 31 December of each year, dated on the next 1 January.
+
+        For the validation step: it must equal POSAS of that 1 January, or
+        the corrections would be attached to the wrong periods.
+        """
+        return self._balance_observations("end", next_year=True)
+
+    def _balance_observations(self, column: str, next_year: bool) -> pd.DataFrame:
+        balance = self._read(step1.BALANCE_TABLE)
+        last_posas = int(self._read(step1.POSAS_TABLE)["year"].max())
+        frames = []
+        for year, table in balance.groupby("year"):
+            year = int(str(year))
+            date_year = year + 1 if next_year else year
+            if date_year > last_posas:
+                continue
+            frame = table.rename(columns={column: "population"}).assign(year=date_year)
+            list_date = self._balance_list_date(set(table["municipality_code"]), year)
+            frames.append(observations(frame, list_date, "balance", is_estimate=False))
+        return pd.concat(frames, ignore_index=True)[OBSERVATION_COLUMNS]
+
+    def _balance_list_date(self, codes: set[str], year: int) -> str:
+        """The municipality list of a balance year: the one at its end, or else at its start."""
+        try:
+            return match_list_date(self.crosswalk(), codes, year + 1)
+        except CrosswalkError:
+            return match_list_date(self.crosswalk(), codes, year)
 
     def reconstruction_overlap(self) -> pd.DataFrame:
         """The years in both the reconstruction and POSAS, from both, on reference municipalities.

@@ -23,6 +23,7 @@ export interface AppState {
   map: MapType;
   metric: ColourMetric;
   relative: boolean;
+  corrections: boolean; // leave ISTAT's census and registry corrections out of the change (ADR 0036)
   scale: ScaleType;
   lang: Language;
   focus: Scope;
@@ -55,6 +56,7 @@ export function defaultState(years: readonly number[], lang: Language): AppState
     map: "choropleth",
     metric: "rate",
     relative: false,
+    corrections: false,
     scale: "continuous",
     lang,
     focus: "world",
@@ -85,6 +87,7 @@ export function encodeState(state: AppState): string {
     map: state.map,
     metric: state.metric,
     rel: state.relative ? "1" : "0",
+    corr: state.corrections ? "1" : "0",
     scale: state.scale,
     lang: state.lang,
     scope: state.focus,
@@ -122,6 +125,7 @@ export function decodeState(query: string, years: readonly number[], defaults: A
     map: pick(legacyMap(params.get("map")), MAPS, defaults.map),
     metric: pick(params.get("metric"), METRICS, defaults.metric),
     relative: params.has("rel") ? params.get("rel") === "1" : defaults.relative,
+    corrections: params.has("corr") ? params.get("corr") === "1" : defaults.corrections,
     scale: pick(params.get("scale"), SCALES, defaults.scale),
     lang: pick(params.get("lang"), LANGUAGES, defaults.lang),
     focus: pick(params.get("scope"), SCOPES, defaults.focus),

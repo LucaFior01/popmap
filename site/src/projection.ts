@@ -14,11 +14,14 @@
 
 import {
   geoAzimuthalEqualAreaRaw,
+  geoClipAntimeridian,
+  geoClipCircle,
   geoEqualEarth,
   geoEqualEarthRaw,
   geoProjectionMutator,
   type GeoProjection,
   type GeoRawProjection,
+  type GeoStream,
 } from "d3-geo";
 
 export interface GeoView {
@@ -106,12 +109,28 @@ export function adaptiveProjection(view: GeoView, frame: Frame): GeoProjection {
     .scale(worldScale(frame) * view.zoom)
     .translate([frame.width / 2, frame.height / 2])
     .precision(0);
-  // Cut the far side of the globe once the map is no longer a world map:
-  // an azimuthal projection would otherwise wrap it round the edge.
-  projection.clipAngle(weight > 0.02 ? 179 - 89 * weight : null);
+  projection.preclip(farSideClip(weight));
   const centre = projection([view.lon, view.lat]);
   if (centre !== null) projection.translate([frame.width - centre[0], frame.height - centre[1]]);
   return projection;
+}
+
+/**
+ * How shapes are cut before they are projected. At the world map, along the
+ * antimeridian, as for Equal Earth. Once the map is no longer a world map,
+ * also round a circle about the middle of the screen, which shrinks from
+ * nearly the whole globe to a hemisphere: an azimuthal projection would
+ * otherwise wrap the far side round the edge.
+ *
+ * Both cuts are kept while the projections blend. The Equal Earth part
+ * still tears the globe along the antimeridian, so a shape that crosses it
+ * near the far side, cut only by the circle, would be joined across the
+ * tear and drawn as a band right across the map.
+ */
+export function farSideClip(weight: number): (stream: GeoStream) => GeoStream {
+  if (weight <= 0.02) return geoClipAntimeridian;
+  const circle = geoClipCircle(((179 - 89 * weight) * Math.PI) / 180);
+  return (stream) => geoClipAntimeridian(circle(stream));
 }
 
 /**

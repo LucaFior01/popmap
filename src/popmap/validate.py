@@ -11,6 +11,10 @@ Checks on the real data, each reported with its details:
   (ADRs 0015, 0016): within 1%, or 3% after 1981, where ISTAT's 1982-1991
   reconstruction starts up to 2.3% from the census (Lodi). A bigger gap
   would mean a table landed on the wrong municipalities.
+- `balance_join`: ISTAT's demographic balance of each year ends, in every
+  province, on the population of the next 1 January (ADR 0036). Otherwise
+  its census and registry corrections would be attached to the wrong
+  periods or units.
 - `nuts_nesting`: outside Sardinia, every province is one NUTS 3 region of
   its own (ADR 0003), so the Eurostat comparison is like for like.
 - `eurostat_provinces`: every province outside Sardinia against its NUTS 3
@@ -178,6 +182,27 @@ def census_on_reference(adapter: IstatAdapter, units: pd.DataFrame) -> pd.DataFr
     return aggregate(reference, units, adapter.scheme, adapter.reference_version(), adapter.levels)
 
 
+def check_balance_join(table: pd.DataFrame, ends: pd.DataFrame) -> CheckResult:
+    """Each province's balance ends on its population of the next 1 January.
+
+    `ends` is the balance's 31 December population, harmonised like the
+    populations and dated on the next 1 January (`IstatAdapter.balance_ends`).
+    """
+    key = ["unit_id", "ref_date"]
+    balance = ends[ends["level"] == "province"].set_index(key)["population"]
+    january = table[table["level"] == "province"].set_index(key)["population"]
+    joined = pd.concat({"balance": balance, "january": january}, axis=1, join="inner")
+    wrong = joined[joined["balance"] != joined["january"]].reset_index()
+    dates = sorted(joined.index.get_level_values("ref_date").unique())
+    return CheckResult(
+        "balance_join",
+        wrong.empty and len(joined) == len(balance),
+        f"{len(wrong)} of {len(balance)} province-years where the balance does not end on "
+        f"the next 1 January ({', '.join(d[:4] for d in dates) or 'no years'})",
+        json_records(wrong.head(50)),
+    )
+
+
 def provinces_outside_sardinia(units: pd.DataFrame) -> pd.DataFrame:
     """Province rows of `units` whose region is not Sardinia."""
     provinces = units[units["level"] == "province"]
@@ -341,6 +366,12 @@ class ValidationReport:
         )
 
 
+def balance_ends(adapter: IstatAdapter, units: pd.DataFrame) -> pd.DataFrame:
+    """The balance's 31 December populations on the reference geography, every level."""
+    reference = to_reference(adapter.balance_ends(), adapter.crosswalk())
+    return aggregate(reference, units, adapter.scheme, adapter.reference_version(), adapter.levels)
+
+
 def validate(
     client: ThrottledClient,
     cache_dir: Path,
@@ -373,6 +404,7 @@ def validate(
             check_hierarchy(table, units),
             check_overlap(adapter.reconstruction_overlap()),
             check_census_join(table, census_on_reference(adapter, units)),
+            check_balance_join(table, balance_ends(adapter, units)),
             check_nuts_nesting(units),
             check_eurostat_provinces(table, units, values, years),
             check_eurostat_sardinia(table, units, values, years),

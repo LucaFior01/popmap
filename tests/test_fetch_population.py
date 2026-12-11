@@ -10,6 +10,7 @@ import pandas as pd
 import pytest
 
 from popmap.fetch_population import (
+    BALANCE_TABLE,
     CROSS_CHECK_REPORT,
     DOWNLOADS_LIST,
     POSAS_TABLE,
@@ -49,6 +50,22 @@ def year_page(year: int) -> str:
     </body></html>"""
 
 
+def balance_zip(year: int) -> bytes:
+    text = (FIXTURES / f"P2_{year}_excerpt.csv").read_text(encoding="utf-8-sig")
+    return zipped({f"P2_{year}_it_Comuni.csv": ("\ufeff" + text).encode("utf-8")})
+
+
+def balance_page(year: int) -> str:
+    """A P02 page with the drop-down offering 2024 and 2025, showing `year`."""
+    return f"""<html><body><form>
+    <select class="w3-select" name="a" id="a0">
+    <option value="2025">2025</option><option value="2024">2024</option>
+    </select></form>
+    <a href="../data/p2/P2_{year}_it_Province.zip">Province</a>
+    <a href="../data/p2/P2_{year}_it_Comuni.zip">Comuni</a>
+    </body></html>"""
+
+
 def fake_site(broken: set[str] | None = None) -> dict[str, bytes]:
     """URL -> body for every address the step should request."""
     reconstruction = zipped(
@@ -69,6 +86,11 @@ def fake_site(broken: set[str] | None = None) -> dict[str, bytes]:
         f"{SITE}/data/posas/POSAS_2026_it_Comuni.zip": posas_zip(2026, estimate=True),
         f"{SITE}/app/?i=RIC": (FIXTURES / "ric.html").read_bytes(),
         f"{SITE}/data/ricostruzione/PopolazioneEta-SingolaArea-Comuni.zip": reconstruction,
+        f"{SITE}/app/?i=P02": balance_page(2025).encode(),
+        f"{SITE}/app/?i=P02&a=2024": balance_page(2024).encode(),
+        f"{SITE}/app/?i=P02&a=2025": balance_page(2025).encode(),
+        f"{SITE}/data/p2/P2_2024_it_Comuni.zip": balance_zip(2024),
+        f"{SITE}/data/p2/P2_2025_it_Comuni.zip": balance_zip(2025),
     }
 
 
@@ -107,13 +129,18 @@ def test_downloads_every_file_and_writes_tidy_tables(tmp_path):
     reconstruction = pd.read_parquet(tmp_path / "out" / RECONSTRUCTION_TABLE)
     assert len(reconstruction) == 2 * 18
 
+    balance = pd.read_parquet(tmp_path / "out" / BALANCE_TABLE)
+    assert sorted(result.downloads.balance) == [2024, 2025]
+    assert balance.groupby("year")["is_provisional"].first().to_dict() == {2024: False, 2025: True}
+    assert len(balance) == 4  # 2 municipalities x 2 years
+
 
 def test_download_list_has_url_and_checksum_of_every_file(tmp_path):
     site = fake_site()
     fetch_population(client_for(site, []), tmp_path / "raw", tmp_path / "out")
     listed = json.loads((tmp_path / "out" / DOWNLOADS_LIST).read_text())
     zip_urls = sorted(url for url in site if url.endswith(".zip"))
-    assert [entry["url"] for entry in listed] == zip_urls
+    assert sorted(entry["url"] for entry in listed) == zip_urls
     for entry in listed:
         assert entry["size_bytes"] == len(site[entry["url"]])
         assert len(entry["sha256"]) == 64
