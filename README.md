@@ -1,15 +1,18 @@
 # popmap
 
-An interactive, bilingual (English and Italian) map of how population changed, in three maps:
+An interactive, bilingual (English and Italian) map of how population changed: one map of the world that gains detail as you zoom in, from three sources:
 
 - **World**: every country, 1950 to today, from the UN's World Population Prospects.
-- **Europe**: countries and NUTS 2 and NUTS 3 regions, 2014 to the latest year, from Eurostat.
-- **Italy**: regions and provinces, from the 1951 census to today, from ISTAT: every ten years to 2001, then every year.
+- **Europe**: NUTS 2 and NUTS 3 regions, 2014 to the latest year, from Eurostat, fading in as you zoom into Europe.
+- **Italy**: regions and provinces, from the 1951 census to today, from ISTAT: every ten years to 2001, then every year, fading in as you zoom into Italy.
 
-Pick a map, a base year and a comparison year, then drag the comparison year or press Play. Two views:
+Pick a base year and a comparison year on the slider, then drag or press Play. Three views:
 
-- **Choropleth**: each region or province coloured by its change since the base year: as an index (base = 100), a % change, an absolute change or an annualised growth rate, optionally relative to the whole map (Italy, the regions of Europe shown, or the world).
-- **Cartogram**: each unit drawn at its true shape in the base year, then inflated or deflated so its area is proportional to its population change. Thin outlines show the true shapes.
+- **Map**: each place coloured by its change since the base year, by default as an average growth rate per year (also as a % change or an index, optionally relative to the world), on a scale whose two sides each reach their own extreme.
+- **Change**: each unit drawn at its true shape in the base year, then inflated or deflated so its area is proportional to its population change. Thin outlines show the true shapes.
+- **Population**: a contiguous cartogram where each area is the population in the comparison year, for the world, Europe or Italy.
+
+There is a light, a dark and a system theme, and the map can be embedded in another page (below).
 
 Every year is shown on today's boundaries, so the comparisons are like for like. For Italy, the boundaries of 1 January 2026: municipalities that merged are added together for earlier years, and a municipality that changed province is counted in its current province throughout. For Europe, the NUTS 2024 regions, onto which Eurostat expresses its whole series. For the world, today's countries, onto which the UN expresses its whole series (Germany before 1990 is both German states). Any view can be shared by copying the URL. The about panel lists sources and retrieval dates, and downloads the table on screen as CSV.
 
@@ -23,7 +26,7 @@ Eurostat, GISCO ─────────────────> Europe adap
 UN WPP, Natural Earth ───────────> World adapter  ─┘      (Python)                                  (TypeScript, D3)
 ```
 
-The **pipeline** (`src/popmap/`) has one adapter per map (ADR 0020). The Italy adapter downloads ISTAT's municipal population files and boundaries and maps every year's municipalities onto the 2026 ones; the Europe and World adapters read Eurostat's and the UN's series, which are already on today's boundaries. A shared core sums the units up their hierarchy, the checks run (against Eurostat for Italy and Europe, against the UN's world total for the world), and each map gets a small set of files in `site/data/<map>/`. The **site** (`site/`) reads only those files, and only for the map on screen: it never calls ISTAT, Eurostat or the UN.
+The **pipeline** (`src/popmap/`) has one adapter per map (ADR 0020). The Italy adapter downloads ISTAT's municipal population files and boundaries and maps every year's municipalities onto the 2026 ones; the Europe and World adapters read Eurostat's and the UN's series, which are already on today's boundaries. A shared core sums the units up their hierarchy, the checks run (against Eurostat for Italy and Europe, against the UN's world total for the world), and each map gets a small set of files in `site/data/<map>/`. The **site** (`site/`) shows the three as layers of one map that gains detail as you zoom (ADR 0029). It reads only those files, the world's first and Europe's and Italy's straight after, and never calls ISTAT, Eurostat or the UN.
 
 ## Running it
 
@@ -48,6 +51,17 @@ uv run pytest                 # Python tests (offline; `-m network` adds the one
 uv run ruff check . && uv run mypy
 (cd site && npm test && npm run typecheck)
 ```
+
+### Embedding
+
+The map sizes itself to whatever box it is given. To show it inside another page, such as a portfolio, use an iframe with `embed=1`, which hides the headline (the host page has its own) and lets one finger scroll the host page on a phone:
+
+```html
+<iframe src="https://lucafior01.github.io/popmap/?embed=1" title="Population change map"
+        style="width: 100%; height: 80vh; border: 0; border-radius: 12px" loading="lazy"></iframe>
+```
+
+Any view can be embedded: copy the address bar (years, measure, map type and view are all in it) and add `&embed=1`. The theme follows the viewer's system unless they pick one.
 
 ### Publishing
 
@@ -82,9 +96,11 @@ The published data are ISTAT's, changed as follows: re-expressed on the 1 Januar
 - **The latest year is an estimate.** ISTAT's 1 January 2026 figures are provisional and marked as such.
 - **Partial transfers of territory are not split.** When part of a municipality moved to another (rare since 2002), its people stay where ISTAT counted them (ADR 0005). Only one such transfer crosses a province boundary: Posada and Budoni, 2011.
 - **Eurostat check, one adjustment.** Eurostat counts Montecopiolo and Sassofeltrio in Pesaro e Urbino until 2021, the map in Rimini throughout; the check adjusts for this (ADR 0010).
-- **Two cartograms.** "Cartogram (change)" is non-contiguous: shapes are scaled about their own centre by their change and may overlap or leave gaps (ADR 0012). "Cartogram (population)" is contiguous, Worldmapper-style: area is population in the comparison year, precomputed for every year (ADR 0028). In it, very small units (Singapore, Malta, some German city districts) cannot grow to their full size on the grid, Europe's overseas regions are left out, and zooming does not switch between World, Europe and Italy.
+- **Two cartograms.** "Change" is non-contiguous: shapes are scaled about their own centre by their change and may overlap or leave gaps (ADR 0012). "Population" is contiguous, Worldmapper-style: area is population in the comparison year, precomputed for every year (ADR 0028). In it, very small units (Singapore, Malta, some German city districts) cannot grow to their full size on the grid, Europe's overseas regions are left out, and it shows one of World, Europe and Italy at a time rather than zooming between them.
+- **Detail depends on the period.** Europe's regions exist only for 2014–2025 and Italy's for the censuses from 1951 and every year from 2002; for other periods the map stays at country level there, and says so (ADR 0029).
+- **The two sides of the colour scale differ.** Each side reaches its own extreme (ADR 0030), so the same depth of orange and of purple can mean different amounts. The legend is drawn to scale and the card gives the number.
 - **Sardinia** is not checked province by province against Eurostat, as its 2026 provinces do not match Eurostat's regions; it is checked as a whole.
-- **Europe starts in 2014.** Before that, Germany, France, the Netherlands, Poland and others have no NUTS 3 figures. A few later gaps (Serbia before 2017, Norway's regions in 2021, Albania in 2024) are drawn grey. Bosnia and Herzegovina, Ukraine and Kosovo have no figures and are not drawn (ADR 0022).
+- **Europe starts in 2014.** Before that, Germany, France, the Netherlands, Poland and others have no NUTS 3 figures. A few later gaps (Serbia before 2017, Norway's regions in 2021, Albania in 2024) show the country's UN figure instead. Bosnia and Herzegovina, Ukraine and Kosovo have no figures and are not drawn (ADR 0022).
 - **The world's latest years are projections.** The UN's estimates end in 2023; 1 January 2024 onward is its medium projection, and is marked as such.
 - **Some UN areas are drawn inside another country.** Natural Earth draws Réunion, Guadeloupe, Martinique, French Guiana and Mayotte as part of France, and Bonaire, Sint Eustatius and Saba as part of the Netherlands, so their people are counted there. Gibraltar and Tokelau have no shape and are not drawn. `src/popmap/world/map_units.csv` lists every such case.
 - **No subnational figures outside Europe.** No official source gives yearly population by region for the whole world (ADR 0020).

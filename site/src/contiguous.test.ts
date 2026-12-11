@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { cartogramPath, yearPaths, yearTopology, type CartogramFile } from "./contiguous";
+import type { Polygon } from "geojson";
+import { blendShapes, yearShapes, yearTopology, type CartogramFile, type CartogramShape } from "./contiguous";
 
 // Two squares sharing arc 0 (their middle border), as the pipeline writes
 // them: quantized, delta-encoded arcs, one set per year. In 2021 the shared
@@ -33,31 +34,30 @@ const FILE: CartogramFile = {
   left_out: [],
 };
 
-const numbersIn = (path: string): number[] => [...path.matchAll(/-?\d+(\.\d+)?/g)].map((m) => Number(m[0]));
-
 describe("population cartogram files (ADR 0028)", () => {
   it("makes a plain TopoJSON topology of one year, and nothing for a missing year", () => {
     expect(yearTopology(FILE, 2020)?.arcs).toBe(FILE.arcs["2020"]);
     expect(yearTopology(FILE, 1999)).toBeNull();
+    expect(yearShapes(FILE, 1999).size).toBe(0);
   });
 
-  it("draws the same commands every year, so a transition can morph one into the other", () => {
-    const path = cartogramPath(FILE, 200, 100, 0);
-    const before = yearPaths(FILE, 2020, path);
-    const after = yearPaths(FILE, 2021, path);
+  it("gives both years the same points, so one can morph into the other", () => {
+    const before = yearShapes(FILE, 2020);
+    const after = yearShapes(FILE, 2021);
     for (const id of ["W", "E"]) {
-      const a = before.get(id) ?? "";
-      const b = after.get(id) ?? "";
-      expect(a.replace(/[-\d.]+/g, "n")).toBe(b.replace(/[-\d.]+/g, "n"));
-      expect(numbersIn(a)).toHaveLength(numbersIn(b).length);
+      const a = JSON.stringify(before.get(id)?.geometry).replace(/-?[\d.]+/g, "n");
+      const b = JSON.stringify(after.get(id)?.geometry).replace(/-?[\d.]+/g, "n");
+      expect(a).toBe(b);
     }
-    expect(before.get("W")).not.toBe(after.get("W"));
   });
 
-  it("fits the box that holds every year to the frame", () => {
-    const path = cartogramPath(FILE, 200, 100, 0);
-    const xs = [...yearPaths(FILE, 2021, path).values()].flatMap((d) => numbersIn(d).filter((_, i) => i % 2 === 0));
-    expect(Math.min(...xs)).toBeCloseTo(0);
-    expect(Math.max(...xs)).toBeCloseTo(200);
+  it("morphs by moving every point in a straight line", () => {
+    const west = (year: number) => yearShapes(FILE, year).get("W") as CartogramShape;
+    const halfway = blendShapes(west(2020), west(2021), 0.5);
+    const xs = (halfway.geometry as Polygon).coordinates[0]?.map((p) => p[0] ?? 0) ?? [];
+    expect(Math.max(...xs)).toBeCloseTo(12.5); // the border, halfway from 10 to 15
+    const [a, b] = [west(2020), west(2021)];
+    expect(blendShapes(a, b, 0)).toBe(a);
+    expect(blendShapes(a, b, 1)).toBe(b);
   });
 });
