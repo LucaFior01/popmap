@@ -1,6 +1,6 @@
 # 0039. Population density as a measure, on a log scale, with measured areas
 
-Status: Proposed (11 December 2026). The owner asked for population as a measure, then chose density after a short evaluation of the options.
+Status: Accepted (11 December 2026). The owner asked for population as a measure, chose density after a short evaluation of the options, and approved the result.
 
 ## Context
 
