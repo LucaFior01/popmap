@@ -23,7 +23,7 @@ import { POPULATION_LEVEL, SCOPES, WIDER_PLACE, type Scope } from "./scope";
 import { type AppState, type Language, type MapType, type ScaleType, decodeState, defaultState, encodeState } from "./state";
 import { FIT_REGIONS, STORIES, currentStory, insideFit, type FitId, type Story } from "./stories";
 import { THEME_CHOICES, resolveTheme, storeChoice, storedChoice, watchSystemTheme, type ThemeChoice } from "./theme";
-import { Timeline } from "./timeline";
+import { Timeline, playPace } from "./timeline";
 import { colourScaleFor, layerExists, totalIndex, unitViews, type LayerData, type UnitView } from "./view";
 
 const DRAG_MS = 180; // colour change while a handle is dragged: short, so it follows the hand
@@ -478,8 +478,8 @@ function start(world: SiteData): void {
     syncControls();
   }
 
-  // Play: the end handle runs from the start year to the latest. A long
-  // period steps faster, so a whole run takes about 15 seconds at most.
+  // Play: the end handle runs from the start year to the latest, at a pace
+  // set by the number of steps (playPace): few steps play slowly.
   // When the place in focus has its own years and the start is one of them
   // (Italy before 2002 has only census years), Play steps through those, so
   // the place's own detail stays on screen at every step instead of
@@ -492,9 +492,9 @@ function start(world: SiteData): void {
     const own = scopes.get(state.focus)?.table.years ?? years;
     const run = (own.includes(state.base) ? own : years).filter((year) => year > state.base);
     if (run.length === 0) return;
-    const stepMs = Math.max(220, Math.min(700, 15_000 / run.length));
+    const { stepMs, tweenMs } = playPace(run.length);
     let step = 0;
-    update({ comparison: run[0] ?? state.base });
+    update({ comparison: run[0] ?? state.base }, tweenMs);
     playing = window.setInterval(() => {
       step += 1;
       const next = run[step];
@@ -502,7 +502,7 @@ function start(world: SiteData): void {
         stopPlaying();
         return;
       }
-      update({ comparison: next }, stepMs - 40);
+      update({ comparison: next }, tweenMs);
     }, stepMs);
     syncControls();
   });

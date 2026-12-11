@@ -51,6 +51,24 @@ export function slidePeriod(
   return newComparison >= newBase ? [newBase, newComparison] : [newBase, newBase];
 }
 
+/** Play's pace: how long each step shows, and how much of it the colours take to change. */
+export interface PlayPace {
+  stepMs: number;
+  tweenMs: number;
+}
+
+/**
+ * The pace of Play for a run of `steps` years. A run of a few steps (Italy's
+ * census years) gets up to 2.2 seconds a step, so a map full of provinces can
+ * be read before it changes; a long yearly run goes faster, down to 0.3
+ * seconds, so it doesn't drag. The colours change in the first part of each
+ * step and then hold.
+ */
+export function playPace(steps: number): PlayPace {
+  const stepMs = Math.round(Math.min(2200, Math.max(300, 16_000 / Math.max(1, steps))));
+  return { stepMs, tweenMs: Math.round(Math.min(900, stepMs * 0.55)) };
+}
+
 /** The decades to mark under the track: 1950, 1960, … within the years. */
 export function decadeTicks(years: readonly number[]): number[] {
   const first = years[0];
