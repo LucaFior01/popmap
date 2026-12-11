@@ -1,0 +1,142 @@
+// The card for the unit under the pointer (SPEC section 8.4): its name and
+// source, the chosen measure in large type, a small line of its population
+// over every year its source has, then both populations, the absolute and %
+// change, the index and the annualised rate, and a warning when the period
+// spans a series break. Values are always written out, so nothing depends
+// on colour alone.
+
+import type { BreakNote } from "./data";
+import { formatMetric } from "./format";
+import { dateLabel, formatInteger, t, type StringKey } from "./i18n";
+import { index, metricValue, relativeIndex, spansBreak, type MetricName } from "./metrics";
+import type { AppState } from "./state";
+import type { UnitView } from "./view";
+
+export interface CardContext {
+  state: AppState;
+  name: string;
+  breaks: BreakNote[]; // the unit's source's series breaks
+  worldIndex: number; // for "relative to the world"
+  colour: string; // the unit's colour on the map
+}
+
+function element<K extends keyof HTMLElementTagNameMap>(tag: K, className = "", text?: string): HTMLElementTagNameMap[K] {
+  const node = document.createElement(tag);
+  if (className !== "") node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+function row(label: string, value: string): HTMLElement {
+  const line = element("div");
+  line.append(element("dt", "", label), element("dd", "", value));
+  return line;
+}
+
+const SVG = "http://www.w3.org/2000/svg";
+
+/**
+ * A small line of the unit's population in every year its source has, with
+ * dots on the base and comparison years. Years are placed by date, so the
+ * census decades before 2002 are spread out as they should be.
+ */
+function sparkline(unit: UnitView, state: AppState): SVGSVGElement | null {
+  const { table } = unit.layer;
+  const points = table.years
+    .map((year) => ({ year, time: table.time(year), value: table.get(unit.unitId, year) }))
+    .filter((p): p is { year: number; time: number; value: number } => p.value !== undefined);
+  if (points.length < 2) return null;
+  const [width, height, pad] = [240, 44, 4];
+  const times = points.map((p) => p.time);
+  const values = points.map((p) => p.value);
+  const [t0, t1] = [Math.min(...times), Math.max(...times)];
+  const [v0, v1] = [Math.min(...values), Math.max(...values)];
+  const x = (time: number) => pad + ((time - t0) / (t1 - t0 || 1)) * (width - 2 * pad);
+  const y = (value: number) => height - pad - ((value - v0) / (v1 - v0 || 1)) * (height - 2 * pad);
+  const svg = document.createElementNS(SVG, "svg");
+  svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+  svg.setAttribute("class", "card-spark");
+  svg.setAttribute("aria-hidden", "true");
+  const line = points.map((p) => `${x(p.time).toFixed(1)},${y(p.value).toFixed(1)}`).join(" ");
+  const area = document.createElementNS(SVG, "polygon");
+  area.setAttribute("points", `${x(t0)},${height - pad} ${line} ${x(t1)},${height - pad}`);
+  area.setAttribute("class", "spark-area");
+  const polyline = document.createElementNS(SVG, "polyline");
+  polyline.setAttribute("points", line);
+  polyline.setAttribute("class", "spark-line");
+  svg.append(area, polyline);
+  for (const year of [state.base, state.comparison]) {
+    const point = points.find((p) => p.year === year);
+    if (point === undefined) continue;
+    const dot = document.createElementNS(SVG, "circle");
+    dot.setAttribute("cx", x(point.time).toFixed(1));
+    dot.setAttribute("cy", y(point.value).toFixed(1));
+    dot.setAttribute("r", "3");
+    dot.setAttribute("class", year === state.comparison ? "spark-dot spark-now" : "spark-dot");
+    svg.append(dot);
+  }
+  return svg;
+}
+
+export function cardContent(unit: UnitView, context: CardContext): HTMLElement[] {
+  const { state } = context;
+  const { lang, base, comparison, metric } = state;
+  const { table, spec } = unit.layer;
+
+  const heading = element("h3", "card-name", context.name);
+  const source = element("p", "card-source", t(lang, `source_${spec.scope}_${spec.level}` as StringKey));
+
+  const headline = element("p", "card-value");
+  const swatch = element("span", "card-swatch");
+  swatch.style.background = context.colour;
+  const valueText = unit.hasData
+    ? metric === "rate"
+      ? t(lang, "per_year", { value: formatMetric(lang, metric, unit.value) })
+      : formatMetric(lang, metric, unit.value)
+    : t(lang, "no_data");
+  headline.append(swatch, element("span", "", valueText));
+  const headlineNote = element(
+    "p",
+    "card-value-label",
+    t(lang, state.relative ? "card_measure_relative" : "card_measure", {
+      measure: t(lang, `metric_${metric}` as StringKey).toLowerCase(),
+    }),
+  );
+
+  const population = (year: number, value: number) =>
+    row(
+      dateLabel(lang, year, table.flags(unit.unitId, year), table.observation(year)?.ref_date),
+      Number.isFinite(value) ? formatInteger(lang, value) : t(lang, "no_data"),
+    );
+  const list = element("dl", "card-rows");
+  list.append(population(base, unit.pBase), population(comparison, unit.pComparison));
+  if (unit.hasData) {
+    const value = (m: MetricName) =>
+      formatMetric(lang, m, metricValue(m, unit.pBase, unit.pComparison, table.time(base), table.time(comparison)));
+    list.append(row(t(lang, "absolute_change"), value("absolute")), row(t(lang, "percent_change"), value("percent")));
+    if (metric !== "rate") list.append(row(t(lang, "rate"), value("rate")));
+    if (state.relative && Number.isFinite(context.worldIndex)) {
+      const relative = relativeIndex(index(unit.pBase, unit.pComparison), context.worldIndex);
+      list.append(row(t(lang, "relative_index"), formatMetric(lang, "index", relative)));
+    }
+  }
+
+  // "a year" already names the growth rate; other measures say what they are.
+  const parts: HTMLElement[] = [heading, source, headline];
+  if (metric !== "rate" || state.relative) parts.push(headlineNote);
+  const spark = sparkline(unit, state);
+  if (spark !== null) {
+    const wrap = element("div", "card-spark-wrap");
+    wrap.append(spark);
+    parts.push(wrap);
+  }
+  parts.push(list);
+  for (const note of context.breaks) {
+    if (spansBreak(base, comparison, [note])) parts.push(element("p", "card-warning", t(lang, "break_warning", { note: note[lang] })));
+  }
+  const unitBreaks = table.unitBreaks(unit.unitId, Math.min(base, comparison), Math.max(base, comparison));
+  if (unitBreaks.length > 0) {
+    parts.push(element("p", "card-warning", t(lang, "unit_break_warning", { years: unitBreaks.join(", ") })));
+  }
+  return parts;
+}

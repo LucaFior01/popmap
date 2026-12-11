@@ -1,38 +1,33 @@
 // Wiring: load the data, read the state from the URL, and redraw whenever a
-// control changes. Every redraw goes through `render`, so the map, legend,
-// notes, tooltip and URL always describe the same state.
+// control changes. Every change of setting goes through `render`, so the
+// map, legend, notes, card and URL always describe the same state. Zooming
+// and panning are handled by the map itself (map.ts), which reports the
+// view back through `viewChanged`.
+//
+// The world is loaded and drawn first; Europe and Italy follow in the
+// background and fade in as layers once they arrive (ADR 0029).
 
 import { aboutContent, referenceLabel } from "./about";
+import { cardContent } from "./card";
+import type { Theme } from "./colour";
 import { loadCartogram, type CartogramFile } from "./contiguous";
 import { downloadCsv, tableCsv } from "./csv";
 import { loadScope, type SiteData } from "./data";
-import { METRIC_LABEL } from "./format";
 import { dateLabel, t, unitName, type StringKey } from "./i18n";
-import { renderLegend } from "./legend";
-import { MapCanvas, frameFor, projectionFor } from "./map";
-import { spansBreak, type MetricName } from "./metrics";
-import type { Scope } from "./scope";
-import {
-  type AppState,
-  type Language,
-  type MapType,
-  type ScaleType,
-  type ScopeOptions,
-  decodeScope,
-  decodeState,
-  defaultState,
-  encodeState,
-  switchScope,
-} from "./state";
-import { placeTooltip, tooltipContent } from "./tooltip";
-import { deviationForBase, mapView, type MapView, type UnitView } from "./view";
-import { FULL_VIEW, centreOf, handover, matchView, middle, type View } from "./zoom";
+import { LAYERS, PLACES, TIER_FADE, placeOf, tierOpacity, type LayerSpec } from "./layers";
+import { markLegend, renderLegend } from "./legend";
+import { MapCanvas, type Content, type LayerContent, type Palette } from "./map";
+import { spansBreak, type ColourMetric } from "./metrics";
+import { boxesOverlap, fitBox, panBy, pixelsPerRadian, placeAt, visibleBox, worldScale, type Frame, type GeoView } from "./projection";
+import { POPULATION_LEVEL, SCOPES, type Scope } from "./scope";
+import { type AppState, type Language, type MapType, type ScaleType, decodeState, defaultState, encodeState } from "./state";
+import { THEME_CHOICES, resolveTheme, storeChoice, storedChoice, watchSystemTheme, type ThemeChoice } from "./theme";
+import { colourScaleFor, layerExists, totalIndex, unitViews, type LayerData, type UnitView } from "./view";
 
-const DRAG_MS = 150; // transition while a slider is dragged: short, so it follows the hand
-const CHANGE_MS = 500; // transition for other changes
-const PLAY_STEP_MS = 700; // one year per step when playing
-const ZOOM_TO_MS = 700; // the zoom towards another map, when it is picked with the control
-const FADE_MS = 250; // the fade that covers the change of map at a hand-over
+const DRAG_MS = 180; // colour change while a slider is dragged: short, so it follows the hand
+const CHANGE_MS = 500; // colour change for other settings
+const URL_DELAY_MS = 300; // the URL follows the view once the map stops moving
+const VIEW_DELAY_MS = 120; // the place buttons and notes follow the view after a pause
 
 function byId<T extends HTMLElement>(id: string): T {
   const node = document.getElementById(id);
@@ -40,260 +35,373 @@ function byId<T extends HTMLElement>(id: string): T {
   return node as T;
 }
 
-function radios(name: string): HTMLInputElement[] {
-  return [...document.querySelectorAll<HTMLInputElement>(`input[type=radio][name=${name}]`)];
+function all<T extends HTMLElement>(selector: string): T[] {
+  return [...document.querySelectorAll<T>(selector)];
 }
 
 /** Put every fixed interface string in the page in `lang` (elements marked data-i18n). */
 function applyStaticStrings(lang: Language): void {
   document.documentElement.lang = lang;
-  for (const node of document.querySelectorAll<HTMLElement>("[data-i18n]")) {
-    node.textContent = t(lang, node.dataset["i18n"] as StringKey);
+  for (const node of all("[data-i18n]")) node.textContent = t(lang, node.dataset["i18n"] as StringKey);
+  for (const node of all("[data-i18n-label]")) {
+    const label = t(lang, node.dataset["i18nLabel"] as StringKey);
+    node.setAttribute("aria-label", label);
+    node.title = label;
   }
-  for (const node of document.querySelectorAll<HTMLElement>("[data-i18n-label]")) {
-    node.setAttribute("aria-label", t(lang, node.dataset["i18nLabel"] as StringKey));
-  }
-}
-
-function optionsOf(data: SiteData): ScopeOptions {
-  return { years: data.table.years, levels: data.population.levels };
-}
-
-/** The interface string of a key that depends on the scope, such as "title_world". */
-function scoped(prefix: string, scope: Scope): StringKey {
-  return `${prefix}_${scope}` as StringKey;
 }
 
 function browserLanguage(): Language {
   return navigator.language.toLowerCase().startsWith("it") ? "it" : "en";
 }
 
-function start(first: SiteData): void {
-  let data = first;
-  const defaults = defaultState(data.scope, optionsOf(data), browserLanguage());
-  let state: AppState = decodeState(window.location.search, optionsOf(data), defaults);
+/** The canvas's colours, from the CSS custom properties of the map's element (ADR 0031). */
+function readPalette(root: HTMLElement): Palette {
+  const style = getComputedStyle(root);
+  const css = (name: string) => style.getPropertyValue(name).trim();
+  return {
+    sea: css("--map-sea"),
+    graticule: css("--map-graticule"),
+    border: css("--map-border"),
+    borderFine: css("--map-border-fine"),
+    highlight: css("--map-highlight"),
+    noData: css("--map-nodata"),
+    noDataLine: css("--map-nodata-line"),
+    ghost: css("--map-ghost"),
+  };
+}
 
-  const mapContainer = byId<HTMLDivElement>("map");
-  mapContainer.replaceChildren();
-  const tooltip = byId<HTMLDivElement>("tooltip");
-  let hovered: { unitId: string; event: PointerEvent | FocusEvent } | null = null;
-  let view: MapView | null = null;
-  let deviationKey = "";
-  let deviation = 1;
-  let playing: number | null = null;
-  // Set when a change of map moved the chosen years; cleared when the user picks years.
-  let yearsMoved = false;
-  // True while the page changes map, so zoom events in between are ignored.
-  let switching = false;
-  // Every scope loaded so far, so zooming can check a neighbour without waiting.
-  const loaded = new Map<Scope, SiteData>([[data.scope, data]]);
-  // Population cartograms loaded so far (ADR 0028), by "scope:level".
-  const cartograms = new Map<string, CartogramFile>();
+/** The view of the whole world: a little more than the frame's width on a tall phone screen. */
+function worldView(frame: Frame): GeoView {
+  const portrait = frame.height > frame.width * 1.1;
+  // On a phone, zoomed just short of where the projection starts to turn (projection.ts).
+  return portrait ? { lon: 15, lat: 22, zoom: 1.35 } : { lon: 10, lat: 12, zoom: 1 };
+}
+
+/**
+ * The view the World / Europe / Italy buttons fly to. On a wide screen the
+ * place is fitted to the right-hand part, clear of the headline.
+ */
+function placeView(place: Scope, frame: Frame): GeoView {
+  if (place === "world") return worldView(frame);
+  if (frame.width < 900) return fitBox(PLACES[place], frame, 0.2);
+  const part: Frame = { width: frame.width * 0.68, height: frame.height };
+  const fitted = fitBox(PLACES[place], part, 0.16);
+  // Zooms are multiples of the frame's world scale: convert from the part's to the whole frame's.
+  const zoom = (fitted.zoom * worldScale(part)) / worldScale(frame);
+  return panBy({ ...fitted, zoom }, frame, frame.width * 0.12, 0);
+}
+
+function start(world: SiteData): void {
+  const root = byId("popmap");
+  const query = new URLSearchParams(window.location.search);
+  const embedded = query.get("embed") === "1";
+  if (embedded) root.dataset["embed"] = "";
+
+  const years = world.table.years; // every year any layer has (1950–2026)
+  let state: AppState = decodeState(window.location.search, years, defaultState(years, browserLanguage()));
+  const scopes = new Map<Scope, SiteData>([["world", world]]);
+  const layers = new Map<string, LayerData>();
+  const cartograms = new Map<Scope, CartogramFile>();
   let cartogramError = false;
+  let hovered: UnitView | null = null;
+  let playing: number | null = null;
+  let content: Content | null = null;
+  let themeChoice: ThemeChoice = storedChoice();
+  let systemDark = watchSystemTheme((dark) => {
+    systemDark = dark;
+    applyTheme();
+  });
+  let theme: Theme = resolveTheme(themeChoice, systemDark);
 
-  /**
-   * The population cartogram of the current scope and level, or null while
-   * it downloads; the download starts on the first call and redraws the map
-   * when it arrives.
-   */
-  function currentCartogram(): CartogramFile | null {
-    const key = `${state.scope}:${state.level}`;
-    const found = cartograms.get(key);
+  function addScope(data: SiteData): void {
+    scopes.set(data.scope, data);
+    for (const spec of LAYERS.filter((l) => l.scope === data.scope)) {
+      const features = data.units[spec.level];
+      const coarse = new Map((data.coarse[spec.level] ?? []).map((f) => [f.properties.unit_id, f]));
+      if (features !== undefined) layers.set(spec.id, { spec, table: data.table, features, coarse });
+    }
+  }
+  addScope(world);
+
+  const exists = (spec: LayerSpec): boolean => layerExists(layers.get(spec.id), state.base, state.comparison);
+
+  const mapContainer = byId("map");
+  mapContainer.replaceChildren();
+  const canvas = new MapCanvas(
+    mapContainer,
+    {
+      onView: (view) => viewChanged(view),
+      onHover: (unit) => {
+        hovered = unit;
+        showCard();
+      },
+    },
+    embedded,
+  );
+
+  // ---- Theme ----
+
+  function applyTheme(): void {
+    theme = resolveTheme(themeChoice, systemDark);
+    root.dataset["theme"] = theme;
+    for (const button of all("[data-theme-choice]")) {
+      button.setAttribute("aria-pressed", String(button.dataset["themeChoice"] === themeChoice));
+    }
+    canvas.setPalette(readPalette(root));
+    render(0);
+  }
+
+  // ---- The years ----
+
+  const baseRange = byId<HTMLInputElement>("base-range");
+  const comparisonRange = byId<HTMLInputElement>("comparison-range");
+  for (const range of [baseRange, comparisonRange]) {
+    range.min = "0";
+    range.max = String(years.length - 1);
+    range.step = "1";
+  }
+  byId("first-year").textContent = String(years[0] ?? "");
+  byId("last-year").textContent = String(years[years.length - 1] ?? "");
+  const yearAt = (input: HTMLInputElement, fallback: number) => years[Math.round(Number(input.value))] ?? fallback;
+
+  // ---- Rendering ----
+
+  const nameOf = (unit: UnitView): string => unitName(state.lang, unit.layer.spec.level, unit.feature.properties);
+  const worldIndex = (): number => {
+    const layer = layers.get("world:country");
+    return layer === undefined ? Number.NaN : totalIndex(layer.table, layer.features, state.base, state.comparison);
+  };
+
+  /** The population cartogram of the place in focus, or null while it downloads (ADR 0028). */
+  function populationFile(): CartogramFile | null {
+    const scope = state.focus;
+    const found = cartograms.get(scope);
     if (found !== undefined) return found;
-    loadCartogram(state.scope, state.level)
+    loadCartogram(scope, POPULATION_LEVEL[scope])
       .then((file) => {
-        const first = !cartograms.has(key);
-        cartograms.set(key, file);
-        if (first && `${state.scope}:${state.level}` === key && state.map === "population") render(0);
+        cartograms.set(scope, file);
+        if (state.map === "population" && state.focus === scope) render(0);
       })
       .catch((error: unknown) => {
         cartogramError = true;
         console.error(error);
+        render(0);
       });
     return null;
   }
 
-  const canvas = new MapCanvas(mapContainer, {
-    onEnter: (unitId, event) => {
-      hovered = { unitId, event };
-      showTooltip();
-    },
-    onLeave: () => {
-      hovered = null;
-      tooltip.hidden = true;
-    },
-    onZoom: (zoomed) => considerHandover(zoomed),
-  });
-
-  // The sliders move through the scope's list of years by position, so a
-  // list with gaps (census years) has no empty stops; the boxes show years.
-  const baseRange = byId<HTMLInputElement>("base-range");
-  const baseNumber = byId<HTMLInputElement>("base-number");
-  const comparisonRange = byId<HTMLInputElement>("comparison-range");
-  const comparisonNumber = byId<HTMLInputElement>("comparison-number");
-  const years = () => data.table.years;
-
-  /** Set the sliders, boxes and level buttons up for the current scope's data. */
-  function configureForScope(): void {
-    const list = years();
-    for (const range of [baseRange, comparisonRange]) {
-      range.min = "0";
-      range.max = String(list.length - 1);
-      range.step = "1";
+  function buildContent(): Content {
+    const data = [...layers.values()];
+    const scale = colourScaleFor(data, state, theme);
+    const worldLayer = layers.get("world:country");
+    if (state.map === "population") {
+      const file = populationFile();
+      const layer = layers.get(`${state.focus}:${POPULATION_LEVEL[state.focus]}`);
+      if (file !== null && layer !== undefined && exists(layer.spec)) {
+        const units = unitViews(layer, state, () => false, worldLayer);
+        return { layers: [], scale, cartogram: false, population: { file, base: state.base, comparison: state.comparison, units } };
+      }
     }
-    for (const box of [baseNumber, comparisonNumber]) {
-      box.min = String(list[0] ?? 0);
-      box.max = String(list[list.length - 1] ?? 0);
-      box.step = "1";
-    }
-    const fieldset = byId<HTMLFieldSetElement>("levels");
-    fieldset.querySelectorAll("label").forEach((label) => label.remove());
-    for (const level of data.population.levels) {
-      const label = document.createElement("label");
-      const input = document.createElement("input");
-      input.type = "radio";
-      input.name = "level";
-      input.value = level;
-      input.addEventListener("change", () => update({ level }));
-      const text = document.createElement("span");
-      text.dataset["i18n"] = `level_${level}`;
-      label.append(input, " ", text);
-      fieldset.append(label);
-    }
-    deviationKey = "";
+    const shown: LayerContent[] = LAYERS.filter(exists).map((spec) => {
+      const layer = layers.get(spec.id) as LayerData;
+      return { spec, units: unitViews(layer, state, exists, worldLayer) };
+    });
+    return { layers: shown, scale, cartogram: state.map === "cartogram", population: null };
   }
 
-  const nameOf = (unit: UnitView): string => unitName(state.lang, state.level, unit.feature.properties);
-  const toTotal = (): string => t(state.lang, scoped("to_total", state.scope));
-
-  function showTooltip(): void {
-    if (hovered === null || view === null) return;
-    const unit = view.units.find((u) => u.unitId === hovered?.unitId);
-    if (unit === undefined) return;
-    tooltip.replaceChildren(
-      ...tooltipContent(unit, {
-        state,
-        name: nameOf(unit),
-        table: data.table,
-        breaks: data.population.breaks,
-        totalIndex: view.totalIndex,
-        toTotal: toTotal(),
-      }),
-    );
-    placeTooltip(tooltip, hovered.event);
+  /** Units on screen now: of the layers more than half faded in, or of the population cartogram. */
+  function unitsOnScreen(): UnitView[] {
+    if (content === null) return [];
+    if (content.population !== null) return content.population.units;
+    const scale = pixelsPerRadian(canvas.view, canvas.size);
+    return content.layers.filter((l) => tierOpacity(l.spec.tier, scale) > 0.5).flatMap((l) => l.units);
   }
 
-  function notes(current: MapView): string[] {
+  function notes(): string[] {
     const { lang, base, comparison } = state;
     const lines: string[] = [];
     if (comparison < base) lines.push(t(lang, "backwards"));
-    for (const note of data.population.breaks) {
-      if (spansBreak(base, comparison, [note])) lines.push(t(lang, "break_warning", { note: note[lang] }));
-    }
-    for (const year of new Set([base, comparison])) {
-      if (data.table.yearsFlagged("estimate").includes(year)) lines.push(t(lang, "estimate_warning", { year }));
-      if (data.table.yearsFlagged("projection").includes(year)) {
-        lines.push(t(lang, "projection_warning", { year }));
+    if (state.metric === "rate" && base === comparison) lines.push(t(lang, "rate_same_year"));
+    const view = canvas.view;
+    const scale = pixelsPerRadian(view, canvas.size);
+    const centre = placeAt(view, canvas.size, [canvas.size.width / 2, canvas.size.height / 2]);
+    const population = state.map === "population";
+    const visible = visibleBox(view, canvas.size);
+    for (const scope of SCOPES) {
+      const data = scopes.get(scope);
+      if (data === undefined) continue;
+      const scopeLayers = LAYERS.filter((l) => l.scope === scope);
+      const inView = scope === "world" || visible === null || boxesOverlap(PLACES[scope], visible);
+      const onScreen = population
+        ? state.focus === scope
+        : scope === "world" || (inView && scopeLayers.some((l) => exists(l) && tierOpacity(l.tier, scale) > 0.5));
+      if (onScreen) {
+        for (const note of data.population.breaks) {
+          if (spansBreak(base, comparison, [note])) lines.push(t(lang, "break_warning", { note: note[lang] }));
+        }
+        for (const year of new Set([base, comparison])) {
+          if (data.table.yearsFlagged("estimate").includes(year)) lines.push(t(lang, "estimate_warning", { year }));
+          if (data.table.yearsFlagged("projection").includes(year)) lines.push(t(lang, "projection_warning", { year }));
+        }
+      }
+      // Detail this period does not have, where the view would show it.
+      if (!population && scope !== "world" && !scopeLayers.some(exists) && centre !== null) {
+        const [[w, s], [e, n]] = PLACES[scope];
+        const over = centre[0] >= w && centre[0] <= e && centre[1] >= s && centre[1] <= n;
+        if (over && scale >= TIER_FADE[1][0]) lines.push(t(lang, `detail_missing_${scope}` as StringKey));
       }
     }
-    if (state.metric === "rate" && base === comparison) lines.push(t(lang, "rate_same_year"));
-    if (current.units.some((u) => !u.hasData)) lines.push(t(lang, "no_data_note"));
-    if (state.map === "population") {
-      const file = cartograms.get(`${state.scope}:${state.level}`);
+    // Regions without figures are left out and show their country; only countries are hatched.
+    if (unitsOnScreen().some((u) => !u.hasData && u.layer.spec.tier === 0)) lines.push(t(lang, "no_data_note"));
+    if (state.map === "cartogram") lines.push(t(lang, "cartogram_note"));
+    if (population) {
+      const file = cartograms.get(state.focus);
+      const label = (year: number) => dateLabel(lang, year);
       if (file === undefined) lines.push(t(lang, cartogramError ? "load_error" : "population_loading"));
-      else if (file.left_out.length > 0) lines.push(t(lang, "population_left_out", { count: file.left_out.length }));
+      else {
+        lines.push(t(lang, "population_note", { base: label(base), comparison: label(comparison) }));
+        if (file.left_out.length > 0) lines.push(t(lang, "population_left_out", { count: file.left_out.length }));
+      }
     }
-    if (yearsMoved) {
-      const list = years();
-      lines.push(t(lang, "years_moved", { first: list[0] ?? "", last: list[list.length - 1] ?? "" }));
-    }
-    return lines;
+    return [...new Set(lines)];
   }
 
-  function syncControls(): void {
-    const list = years();
-    baseRange.value = String(list.indexOf(state.base));
-    comparisonRange.value = String(list.indexOf(state.comparison));
-    baseNumber.value = String(state.base);
-    comparisonNumber.value = String(state.comparison);
-    for (const input of radios("scope")) input.checked = input.value === state.scope;
-    for (const input of radios("level")) input.checked = input.value === state.level;
-    for (const input of radios("map")) input.checked = input.value === state.map;
-    for (const input of radios("scale")) input.checked = input.value === state.scale;
-    byId<HTMLSelectElement>("metric").value = state.metric;
-    byId<HTMLInputElement>("relative").checked = state.relative;
-    for (const button of document.querySelectorAll<HTMLButtonElement>("[data-lang]")) {
-      button.setAttribute("aria-pressed", String(button.dataset["lang"] === state.lang));
-    }
-    byId("play").textContent = t(state.lang, playing === null ? "play" : "pause");
-  }
-
-  function render(duration: number): void {
-    const { lang, scope } = state;
-    window.history.replaceState(null, "", `?${encodeState(state)}`);
-    applyStaticStrings(lang);
-    syncControls();
-
-    const features = data.units[state.level] ?? [];
-    const levelLabel = t(lang, `level_${state.level}` as StringKey);
-    canvas.setLevel(scope, state.level, features, levelLabel);
-    if (state.map === "population") canvas.setCartogram(currentCartogram());
-    // The scale is fixed while the comparison year moves on one side of the base (ADR 0027).
-    const side = state.comparison >= state.base ? "after" : "before";
-    const key = [scope, state.base, side, state.level, state.metric, state.relative].join("|");
-    if (key !== deviationKey) {
-      deviation = deviationForBase(data.table, features, state, years());
-      deviationKey = key;
-    }
-    const current = mapView(data.table, features, state, deviation);
-    view = current;
-    const names = new Map(current.units.map((u) => [u.unitId, nameOf(u)]));
-    const { base, comparison } = state;
-    canvas.update(current, state.map, { base, comparison }, duration, (id) => names.get(id) ?? id);
-    const [low, , high] = current.scale.domain;
-    const beyond = {
-      low: current.units.some((u) => u.value < low),
-      high: current.units.some((u) => u.value > high),
-    };
-    const total = t(lang, scoped("total", scope));
-    renderLegend(byId("legend"), current.scale, state.metric, state.relative, lang, total, beyond);
-
-    const reference = referenceLabel(data, lang);
-    byId("title").textContent = t(lang, scoped("title", scope));
-    document.title = t(lang, scoped("title", scope));
-    byId("subtitle").textContent = t(lang, scoped("subtitle", scope), { reference });
-    byId("relative-label").textContent = t(lang, "relative", { to_total: toTotal() });
-    const label = (year: number) =>
-      dateLabel(lang, year, data.table.observation(year)?.flags ?? [], data.table.observation(year)?.ref_date);
-    byId("view-label").textContent = `${t(lang, METRIC_LABEL[state.metric])}: ${t(
-      lang,
-      state.relative ? "view_relative" : "view",
-      { base: label(state.base), comparison: label(state.comparison), to_total: toTotal() },
-    )}`;
+  function showNotes(): void {
     byId("notes").replaceChildren(
-      ...notes(current).map((line) => {
+      ...notes().map((line) => {
         const p = document.createElement("p");
         p.textContent = line;
         return p;
       }),
     );
-    const cartogramNote = byId("cartogram-note");
-    cartogramNote.hidden = state.map === "choropleth";
-    if (state.map === "population") {
-      cartogramNote.textContent = t(lang, "population_note", {
-        base: label(state.base),
-        comparison: label(state.comparison),
-      });
+  }
+
+  function showCard(): void {
+    const card = byId("card");
+    const legend = byId("legend");
+    if (hovered === null || content === null) {
+      card.classList.add("empty");
+      card.replaceChildren(t(state.lang, "card_hint"));
+      markLegend(legend, content?.scale.domain ?? [0, 0, 1], null);
+      return;
     }
-    byId("about-body").replaceChildren(...aboutContent(data, lang));
-    showTooltip();
+    const unit = hovered;
+    const colour = Number.isFinite(unit.value) ? content.scale.colour(unit.value) : "transparent";
+    card.classList.remove("empty");
+    card.replaceChildren(
+      ...cardContent(unit, {
+        state,
+        name: nameOf(unit),
+        breaks: scopes.get(unit.layer.spec.scope)?.population.breaks ?? [],
+        worldIndex: worldIndex(),
+        colour,
+      }),
+    );
+    markLegend(legend, content.scale.domain, unit.value);
+  }
+
+  function syncControls(): void {
+    baseRange.value = String(years.indexOf(state.base));
+    comparisonRange.value = String(years.indexOf(state.comparison));
+    const [low, high] = [Number(baseRange.value), Number(comparisonRange.value)].sort((a, b) => a - b);
+    const span = Math.max(1, years.length - 1);
+    const fill = byId("range-fill");
+    fill.style.left = `${((low ?? 0) / span) * 100}%`;
+    fill.style.width = `${(((high ?? 0) - (low ?? 0)) / span) * 100}%`;
+    byId("base-label").textContent = String(state.base);
+    byId("comparison-label").textContent = String(state.comparison);
+    byId("period").textContent = `${state.base} → ${state.comparison}`;
+    for (const button of all("[data-map]")) button.setAttribute("aria-pressed", String(button.dataset["map"] === state.map));
+    for (const button of all("[data-lang]")) button.setAttribute("aria-pressed", String(button.dataset["lang"] === state.lang));
+    byId<HTMLSelectElement>("metric").value = state.metric;
+    byId<HTMLInputElement>("relative").checked = state.relative;
+    for (const input of all<HTMLInputElement>("input[name=scale]")) input.checked = input.value === state.scale;
+    const play = byId("play");
+    play.setAttribute("aria-pressed", String(playing !== null));
+    play.setAttribute("aria-label", t(state.lang, playing === null ? "play" : "pause"));
+    showPlace();
+  }
+
+  function showPlace(): void {
+    const view = canvas.view;
+    const centre = placeAt(view, canvas.size, [canvas.size.width / 2, canvas.size.height / 2]);
+    const place =
+      state.map === "population" ? state.focus : centre === null ? "world" : placeOf(centre, pixelsPerRadian(view, canvas.size));
+    for (const button of all("[data-place]")) button.setAttribute("aria-current", String(button.dataset["place"] === place));
+  }
+
+  let urlTimer = 0;
+  function writeUrl(): void {
+    window.clearTimeout(urlTimer);
+    urlTimer = window.setTimeout(() => {
+      const extra = embedded ? "&embed=1" : "";
+      window.history.replaceState(null, "", `?${encodeState(state)}${extra}`);
+    }, URL_DELAY_MS);
+  }
+
+  function render(duration: number): void {
+    const { lang } = state;
+    applyStaticStrings(lang);
+    syncControls();
+    content = buildContent();
+    canvas.setContent(content, duration);
+    const [low, , high] = content.scale.domain;
+    const values = content.population ? content.population.units : content.layers.flatMap((l) => l.units);
+    renderLegend(byId("legend"), {
+      scale: content.scale,
+      metric: state.metric,
+      relative: state.relative,
+      lang,
+      beyond: { low: values.some((u) => u.value < low), high: values.some((u) => u.value > high) },
+    });
+    showNotes();
+    showCard();
+    canvas.canvas.setAttribute(
+      "aria-label",
+      t(lang, "map_label", { base: dateLabel(lang, state.base), comparison: dateLabel(lang, state.comparison) }),
+    );
+    writeUrl();
+  }
+
+  let viewTimer = 0;
+  /** The map moved: remember the view, and update what depends on it (but not the colours). */
+  function viewChanged(view: GeoView): void {
+    if (state.map !== "population") {
+      const centre = placeAt(view, canvas.size, [canvas.size.width / 2, canvas.size.height / 2]);
+      const focus = centre === null ? "world" : placeOf(centre, pixelsPerRadian(view, canvas.size));
+      state = { ...state, view, focus };
+    }
+    if (content === null) return;
+    // The rest can wait until the map stops moving for a moment.
+    window.clearTimeout(viewTimer);
+    viewTimer = window.setTimeout(() => {
+      showPlace();
+      showNotes();
+      writeUrl();
+    }, VIEW_DELAY_MS);
   }
 
   function update(change: Partial<AppState>, duration = CHANGE_MS): void {
-    if ("base" in change || "comparison" in change) yearsMoved = false;
     state = { ...state, ...change };
     render(duration);
   }
+
+  // ---- Controls ----
+
+  baseRange.addEventListener("input", () => update({ base: yearAt(baseRange, state.base) }, DRAG_MS));
+  comparisonRange.addEventListener("input", () => {
+    const comparison = yearAt(comparisonRange, state.comparison);
+    stopPlaying();
+    update({ comparison }, DRAG_MS);
+  });
+  // The thumb nearer the pointer comes to the front, so either can be dragged where they meet.
+  byId("dual-range").addEventListener("pointerdown", (event) => {
+    const box = baseRange.getBoundingClientRect();
+    const position = ((event.clientX - box.left) / box.width) * (years.length - 1);
+    const nearBase = Math.abs(position - Number(baseRange.value)) < Math.abs(position - Number(comparisonRange.value));
+    baseRange.style.zIndex = nearBase ? "2" : "1";
+    comparisonRange.style.zIndex = nearBase ? "1" : "2";
+  });
 
   function stopPlaying(): void {
     if (playing !== null) window.clearInterval(playing);
@@ -301,166 +409,138 @@ function start(first: SiteData): void {
     syncControls();
   }
 
-  /** The year at a slider's position. */
-  function yearAt(input: HTMLInputElement, fallback: number): number {
-    return years()[Math.round(Number(input.value))] ?? fallback;
-  }
-
-  /** The available year nearest to what was typed in a box. */
-  function nearestYear(input: HTMLInputElement, fallback: number): number {
-    const typed = Number(input.value);
-    if (!Number.isFinite(typed)) return fallback;
-    return years().reduce((best, year) => (Math.abs(year - typed) < Math.abs(best - typed) ? year : best));
-  }
-
-  /** Load a scope once, and remember it for the zoom checks. */
-  async function scopeData(scope: Scope): Promise<SiteData> {
-    const found = loaded.get(scope) ?? (await loadScope(scope));
-    loaded.set(scope, found);
-    return found;
-  }
-
-  /** The state and projection a scope would open with, if it is loaded. */
-  function opening(scope: Scope, target: SiteData): { next: AppState; projection: ReturnType<typeof projectionFor> } {
-    const next = switchScope(state, scope, optionsOf(target));
-    return { next, projection: projectionFor(scope, target.units[next.level] ?? []) };
-  }
-
-  /**
-   * Show another scope's map (ADR 0026). Picked with the control, the
-   * current map first zooms towards the new one, which then opens at full
-   * size, so the change looks like one movement. Reached by zooming
-   * (`zoomed` is the current map's view), the new map opens showing the
-   * same place at the same scale.
-   */
-  async function changeScope(scope: Scope, zoomed?: View): Promise<void> {
-    if (scope === state.scope || switching) return;
-    switching = true;
-    try {
-      stopPlaying();
-      const target = await scopeData(scope);
-      const { next, projection } = opening(scope, target);
-      const from = canvas.drawnWith;
-      let view: View | undefined;
-      if (zoomed !== undefined && from !== null) {
-        view = matchView(from, zoomed, projection, middle(canvas.frame)) ?? FULL_VIEW;
-      } else if (from !== null && state.map !== "population") {
-        // The population cartogram moves places away from their longitude and
-        // latitude, so a zoom towards the next map would aim at the wrong
-        // place; the fade alone covers the change (ADR 0028).
-        const towards = matchView(projection, FULL_VIEW, from, middle(frameFor(scope)));
-        if (towards !== null) await canvas.setView(towards, ZOOM_TO_MS);
-      }
-      yearsMoved = next.base !== state.base || next.comparison !== state.comparison;
-      data = target;
-      state = next;
-      hovered = null;
-      tooltip.hidden = true;
-      configureForScope();
-      render(0);
-      if (view !== undefined) await canvas.setView(view);
-      canvas.fadeIn(FADE_MS);
-    } finally {
-      switching = false;
-    }
-  }
-
-  /** After the user zooms: hand over to a wider or more detailed map if it is time. */
-  function considerHandover(zoomed: View): void {
-    const from = canvas.drawnWith;
-    // No hand-over in the population cartogram: see changeScope (ADR 0028).
-    if (switching || from === null || state.map === "population") return;
-    const views = new Map<Scope, View | null>();
-    const viewIn = (scope: Scope): View | null => {
-      if (!views.has(scope)) {
-        const target = loaded.get(scope);
-        if (target === undefined) {
-          // Not loaded yet: start loading, and check again on the next zoom step.
-          scopeData(scope).catch(() => undefined);
-          views.set(scope, null);
-        } else {
-          const { projection } = opening(scope, target);
-          views.set(scope, matchView(from, zoomed, projection, middle(canvas.frame)));
-        }
-      }
-      return views.get(scope) ?? null;
-    };
-    const centre = centreOf(from, zoomed, canvas.frame);
-    const target = handover(state.scope, zoomed, centre, (child) => viewIn(child)?.k ?? null);
-    if (target === null) return;
-    changeScope(target, zoomed).catch(showLoadError);
-  }
-
-  baseRange.addEventListener("input", () => update({ base: yearAt(baseRange, state.base) }, DRAG_MS));
-  // Read the control before stopPlaying, which writes the state back into the controls.
-  comparisonRange.addEventListener("input", () => {
-    const comparison = yearAt(comparisonRange, state.comparison);
-    stopPlaying();
-    update({ comparison }, DRAG_MS);
-  });
-  baseNumber.addEventListener("change", () => update({ base: nearestYear(baseNumber, state.base) }));
-  comparisonNumber.addEventListener("change", () => {
-    const comparison = nearestYear(comparisonNumber, state.comparison);
-    stopPlaying();
-    update({ comparison });
-  });
-  for (const input of radios("scope")) {
-    input.addEventListener("change", () => {
-      changeScope(input.value as Scope).catch(showLoadError);
-    });
-  }
-  for (const input of radios("map")) {
-    input.addEventListener("change", () => update({ map: input.value as MapType }));
-  }
-  for (const input of radios("scale")) {
-    input.addEventListener("change", () => update({ scale: input.value as ScaleType }));
-  }
-  byId<HTMLSelectElement>("metric").addEventListener("change", (event) =>
-    update({ metric: (event.target as HTMLSelectElement).value as MetricName }),
-  );
-  byId<HTMLInputElement>("relative").addEventListener("change", (event) =>
-    update({ relative: (event.target as HTMLInputElement).checked }),
-  );
-  for (const button of document.querySelectorAll<HTMLButtonElement>("[data-lang]")) {
-    button.addEventListener("click", () => update({ lang: button.dataset["lang"] as Language }, 0));
-  }
-
-  // Play: the comparison year runs from the base year to the latest, one observation per step.
+  // Play: the comparison year runs from the base year to the latest. A long
+  // period steps faster, so a whole run takes about 15 seconds at most.
   byId("play").addEventListener("click", () => {
     if (playing !== null) {
       stopPlaying();
       return;
     }
-    update({ comparison: state.base });
+    const steps = years.length - 1 - years.indexOf(state.base);
+    const stepMs = Math.max(220, Math.min(700, 15_000 / Math.max(1, steps)));
+    update({ comparison: years[Math.min(years.length - 1, years.indexOf(state.base) + 1)] ?? state.base });
     playing = window.setInterval(() => {
-      const list = years();
-      const next = list[list.indexOf(state.comparison) + 1];
+      const next = years[years.indexOf(state.comparison) + 1];
       if (next === undefined) {
         stopPlaying();
         return;
       }
-      update({ comparison: next }, PLAY_STEP_MS - 100);
-    }, PLAY_STEP_MS);
+      update({ comparison: next }, stepMs - 40);
+    }, stepMs);
     syncControls();
+  });
+
+  for (const button of all("[data-map]")) {
+    button.addEventListener("click", () => {
+      const map = button.dataset["map"] as MapType;
+      if (map === state.map) return;
+      hovered = null;
+      update({ map });
+    });
+  }
+  for (const button of all("[data-place]")) {
+    button.addEventListener("click", () => {
+      const place = button.dataset["place"] as Scope;
+      if (state.map === "population") {
+        hovered = null;
+        update({ focus: place }, 0);
+        canvas.resetFlat();
+        return;
+      }
+      void canvas.flyTo(placeView(place, canvas.size));
+    });
+  }
+  for (const button of all("[data-lang]")) {
+    button.addEventListener("click", () => update({ lang: button.dataset["lang"] as Language }, 0));
+  }
+  for (const button of all("[data-theme-choice]")) {
+    button.addEventListener("click", () => {
+      themeChoice = (button.dataset["themeChoice"] as ThemeChoice | undefined) ?? "system";
+      if (!THEME_CHOICES.includes(themeChoice)) themeChoice = "system";
+      storeChoice(themeChoice);
+      applyTheme();
+    });
+  }
+  byId<HTMLSelectElement>("metric").addEventListener("change", (event) =>
+    update({ metric: (event.target as HTMLSelectElement).value as ColourMetric }),
+  );
+  byId<HTMLInputElement>("relative").addEventListener("change", (event) =>
+    update({ relative: (event.target as HTMLInputElement).checked }),
+  );
+  for (const input of all<HTMLInputElement>("input[name=scale]")) {
+    input.addEventListener("change", () => update({ scale: input.value as ScaleType }));
+  }
+
+  const settingsButton = byId("open-settings");
+  const settingsPanel = byId("settings-panel");
+  const toggleSettings = (open: boolean) => {
+    settingsPanel.hidden = !open;
+    settingsButton.setAttribute("aria-expanded", String(open));
+  };
+  settingsButton.addEventListener("click", () => toggleSettings(settingsPanel.hidden === true));
+  document.addEventListener("pointerdown", (event) => {
+    if (!settingsPanel.hidden && !(event.target as Element).closest(".settings")) toggleSettings(false);
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !settingsPanel.hidden) {
+      toggleSettings(false);
+      settingsButton.focus();
+    }
   });
 
   byId("zoom-in").addEventListener("click", () => canvas.zoomBy(2));
   byId("zoom-out").addEventListener("click", () => canvas.zoomBy(0.5));
   byId("zoom-reset").addEventListener("click", () => {
-    canvas.setView(FULL_VIEW, CHANGE_MS).catch(() => undefined);
+    if (state.map === "population") canvas.resetFlat();
+    else void canvas.flyTo(worldView(canvas.size));
   });
 
   const about = byId<HTMLDialogElement>("about");
-  byId("open-about").addEventListener("click", () => about.showModal());
+  byId("open-about").addEventListener("click", () => {
+    const lang = state.lang;
+    const body: HTMLElement[] = [];
+    const how = document.createElement("p");
+    how.textContent = t(lang, "about_how_value");
+    const howTitle = document.createElement("h3");
+    howTitle.textContent = t(lang, "about_how");
+    body.push(howTitle, how);
+    for (const scope of SCOPES) {
+      const data = scopes.get(scope);
+      if (data === undefined) continue;
+      const heading = document.createElement("h2");
+      heading.className = "about-scope";
+      heading.textContent = `${t(lang, `scope_${scope}` as StringKey)} · ${referenceLabel(data, lang)}`;
+      body.push(heading, ...aboutContent(data, lang));
+    }
+    byId("about-body").replaceChildren(...body);
+    about.showModal();
+  });
   byId("close-about").addEventListener("click", () => about.close());
   byId("download-csv").addEventListener("click", () => {
-    if (view === null) return;
-    const content = tableCsv(view.units, state, nameOf, view.totalIndex, (y) => data.table.time(y));
-    downloadCsv(content, `popmap_${state.scope}_${state.level}_${state.base}_${state.comparison}.csv`);
+    const table = tableCsv(unitsOnScreen(), state, nameOf, worldIndex());
+    downloadCsv(table, `popmap_${state.base}_${state.comparison}.csv`);
   });
 
-  configureForScope();
+  // ---- Start ----
+
+  theme = resolveTheme(themeChoice, systemDark);
+  root.dataset["theme"] = theme;
+  canvas.setPalette(readPalette(root));
+  for (const button of all("[data-theme-choice]")) {
+    button.setAttribute("aria-pressed", String(button.dataset["themeChoice"] === themeChoice));
+  }
+  canvas.setView(state.view ?? placeView(state.focus, canvas.size));
   render(0);
+
+  // The other sources load in the background; their layers fade in on arrival.
+  for (const scope of ["europe", "italy"] as const) {
+    loadScope(scope)
+      .then((data) => {
+        addScope(data);
+        render(CHANGE_MS);
+      })
+      .catch((error: unknown) => console.error(error));
+  }
 }
 
 function showLoadError(error: unknown): void {
@@ -471,4 +551,4 @@ function showLoadError(error: unknown): void {
   console.error(error);
 }
 
-loadScope(decodeScope(window.location.search)).then(start).catch(showLoadError);
+loadScope("world").then(start).catch(showLoadError);
