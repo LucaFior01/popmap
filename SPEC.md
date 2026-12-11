@@ -16,7 +16,7 @@ Changes in 1.6: the contiguous cartogram stretch goal is built as a third map ty
 
 Changes in 1.7: the three scopes become layers of one continuous map, drawn on a canvas with an adaptive projection, whose detail fades in as you zoom (section 4.5, ADR 0029; supersedes ADR 0026). The colour scale is lopsided, shared by every layer, and the growth rate is the default measure (section 8.2, ADR 0030). The page is a full-bleed map with light, dark and system themes and an embed mode (section 8.7, ADR 0031).
 
-Changes in 1.8: the non-contiguous change cartogram is removed; the population cartogram is the only cartogram (section 8.3, ADR 0032; supersedes ADR 0012).
+Changes in 1.8: the non-contiguous change cartogram is removed; the population cartogram is the only cartogram (section 8.3, ADR 0032; supersedes ADR 0012) It opens on the world, and a place without figures for the period falls back to a wider one (ADR 0033).
 
 ## 0. How to work on this repo
 
@@ -203,7 +203,7 @@ Scheduled run: GitHub Actions, monthly. A new release is a new yearly bulk file 
 
 The non-contiguous change cartogram that the PoC built here (ADR 0012) was removed in 1.8 (ADR 0032).
 
-**Population cartogram (built in 1.6, ADR 0028).** The second map type, contiguous, in the style of Worldmapper: each unit's area is its population in the comparison year, so neighbours stay attached and the map is distorted rather than overlapping. It uses the flow-based method of Gastner, Seguy and More (2018), precomputed in the pipeline (step 7) for every year of every scope and level, so any pair of years is two precomputed maps. The base year sets the colour (the chosen measure, as on the choropleth) and dashed outlines of the base year's own cartogram. Changing the comparison year morphs the shapes. Places are no longer at their geographic position, so this map type shows one scope at a time, picked with the World / Europe / Italy buttons, and pans and zooms as a flat picture (ADR 0029).
+**Population cartogram (built in 1.6, ADR 0028).** The second map type, contiguous, in the style of Worldmapper: each unit's area is its population in the comparison year, so neighbours stay attached and the map is distorted rather than overlapping. It uses the flow-based method of Gastner, Seguy and More (2018), precomputed in the pipeline (step 7) for every year of every scope and level, so any pair of years is two precomputed maps. The base year sets the colour (the chosen measure, as on the choropleth) and dashed outlines of the base year's own cartogram. Changing the comparison year morphs the shapes. Places are no longer at their geographic position, so this map type shows one scope at a time, picked with the World / Europe / Italy buttons, and pans and zooms as a flat picture (ADR 0029). Clicking it opens the world; Europe and Italy are picked with the place buttons, and a place without figures for both years falls back to the nearest wider one, with a note (ADR 0033).
 
 ### 8.4 Tooltip
 
