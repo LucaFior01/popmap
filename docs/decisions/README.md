@@ -36,5 +36,6 @@ Status values: **Proposed** (written, waiting for the owner's agreement), **Acce
 | [0031](0031-visual-design-themes-embedding.md) | Visual design: full-bleed map, type pairing, light/dark/system themes, embed mode | Accepted |
 | [0032](0032-remove-change-cartogram.md) | Remove the non-contiguous change cartogram | Accepted |
 | [0033](0033-cartogram-opens-on-world.md) | The population cartogram opens on the world, and falls back to a wider place | Accepted |
+| [0037](0037-period-timeline-and-stories.md) | One period timeline, and stories that jump to a period and place | Proposed |
 
 All facts about external sources in these records were checked against the live sources on 3 December 2026. The raw responses were kept outside the repository; the queries are given in full so they can be re-run.
