@@ -16,7 +16,7 @@ Until now a series break was only a sentence: in the notes for a break that affe
 
 So most of North Macedonia's decline over 2014–2025 is the census, not emigration in those years.
 
-Italy's provinces have the same problem without a flag. From 2019 each year includes that year's census and registry corrections (ADR 0036). In ISTAT's balances for 2019–2024, summed to provinces, a correction of 1% of the population or more occurred 12 times: 11 provinces in 2020 (Prato +3.2%, then −3.0% in 2021; Crotone, Isernia, Cosenza and others about −2%) and one in 2021. A correction of 0.5% or more occurred 63 times.
+Italy's provinces have the same problem without a flag. From 2019 each year includes that year's census and registry corrections (ADR 0036). In ISTAT's balances for 2019–2024 on the 2026 provinces, a correction of 1% of the population or more occurred 14 times: 13 provinces in 2020 (Prato +3.2%, then −3.0% in 2021; Crotone, Isernia, Cosenza, Campobasso, Benevento and others about −2%) and Prato again in 2021. Three regions reach 1% on their own total in 2020: Molise, Campania and Calabria. On the provinces of the time, a correction of 0.5% or more occurred about 60 times.
 
 ## Options considered
 
@@ -36,7 +36,7 @@ Which ISTAT corrections count as a break:
 
 Option 3 with a 1% threshold.
 
-- `corrections.mark_correction_breaks` adds the flag `break` to a unit's figure on 1 January Y+1 when the corrections of year Y come to 1% or more of its population on 1 January Y. It runs for every level, so a region is flagged on its own total (Campania's −0.99% in 2020 is not).
+- `corrections.mark_correction_breaks` adds the flag `break` to a unit's figure on 1 January Y+1 when the corrections of year Y come to 1% or more of its population on 1 January Y. It runs for every level, so a region is flagged on its own total, not because one of its provinces is.
 - A unit whose own series has a break within the period (`b` from Eurostat or a flagged correction from ISTAT) is drawn with small dots over its colour, on the choropleth and on the population cartogram. The legend gets a "series break" swatch and the notes a line, only when a dotted unit is on screen.
 - The card's warning names the source: Eurostat's break, or ISTAT's corrections with the year.
 - Breaks that affect every unit of a source (Italy 2001/2002, 2018/2019) stay a note, not dots: dotting all of Italy would say nothing about which places are affected.
