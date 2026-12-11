@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from popmap.adapter import GeographyAdapter
+from popmap.areas import AreasError, write_areas
 from popmap.build_crosswalk import build_crosswalk
 from popmap.cartogram.build import build_cartograms
 from popmap.crosswalk import CrosswalkError
@@ -77,6 +78,7 @@ SOURCE_PROBLEMS = (
     NaturalEarthFormatError,
     WorldAdapterError,
     GiscoFormatError,
+    AreasError,
     EuropeAdapterError,
     EurostatFormatError,
 )
@@ -279,6 +281,13 @@ BUILDS: dict[str, Callable[[], None]] = {
 }
 
 
+def run_areas() -> int:
+    """Write every scope's unit areas for the density measure (ADR 0039)."""
+    for scope, path in write_areas(SITE_DATA_ROOT, RAW_DIR).items():
+        print(f"{scope}: {path} ({path.stat().st_size:,} bytes)")
+    return 0
+
+
 def run_cartograms(scopes: list[str]) -> int:
     """Compute the contiguous cartograms of each scope from its published files (ADR 0028)."""
     for scope in scopes:
@@ -352,6 +361,11 @@ def main(argv: list[str] | None = None) -> int:
         "fetch-census",
         help=f"download the 1951-2001 census series into {CENSUS_DIR}/ (one slow SDMX request)",
     )
+    # Not part of `build`: areas change only with the geography (ADR 0039).
+    commands.add_parser(
+        "areas",
+        help="write each scope's unit areas (km², for density) from fine boundaries to site/data/",
+    )
     cartograms = commands.add_parser(
         "cartograms",
         help="recompute the contiguous cartograms from site/data/ (no download; about 20 minutes)",
@@ -366,6 +380,8 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.command == "fetch-census":
             return run_fetch_census()
+        if args.command == "areas":
+            return run_areas()
         if args.command == "cartograms":
             return run_cartograms(args.scope or SCOPES)
         if args.command == "build":
