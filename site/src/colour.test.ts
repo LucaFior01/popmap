@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CLASSES_PER_SIDE, colourDomain, colourScale, neutralColour, sideExtent } from "./colour";
+import { CLASSES_PER_SIDE, colourDomain, ramp, colourScale, neutralColour, sideExtent } from "./colour";
 
 const lightness = (hex: string): number => {
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
@@ -9,6 +9,12 @@ const hex = (css: string): string => {
   const [r, g, b] = (css.match(/\d+/g) ?? []).map(Number);
   return `#${[r, g, b].map((v) => (v ?? 0).toString(16).padStart(2, "0")).join("")}`;
 };
+
+describe("the square-root ramp (ADR 0038)", () => {
+  it("spreads small shares and keeps the ends", () => {
+    expect([ramp(0), ramp(0.25), ramp(1), ramp(4)]).toEqual([0, 0.5, 1, 1]);
+  });
+});
 
 describe("colour domain (ADR 0030)", () => {
   it("lets each side reach its own extent", () => {
@@ -84,7 +90,9 @@ describe("colour scale", () => {
     const scale = colourScale(domain, "classed", "light");
     expect(scale.classes).toHaveLength(2 * CLASSES_PER_SIDE - 1);
     expect(scale.classes[CLASSES_PER_SIDE - 1]).toBe(0);
-    expect(scale.colour(0.001)).toBe(scale.colour(0.009));
+    // Equal steps of the square-root ramp: boundaries at 1/16, 4/16 and 9/16 of the side.
+    expect(scale.classes.slice(CLASSES_PER_SIDE)).toEqual([0.0025, 0.01, 0.0225].map((v) => expect.closeTo(v, 12)));
+    expect(scale.colour(0.003)).toBe(scale.colour(0.009));
     expect(scale.colour(0.009)).not.toBe(scale.colour(0.011));
     expect(scale.colour(-0.0001)).not.toBe(scale.colour(0.0001));
   });

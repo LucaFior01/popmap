@@ -140,7 +140,6 @@ export class MapCanvas {
   // The population cartogram's shapes: the morph runs from `shapesFrom` to `shapesTo`.
   private shapesFrom = new Map<string, CartogramShape>();
   private shapesTo = new Map<string, CartogramShape>();
-  private ghostShapes = new Map<string, CartogramShape>();
   private shapesKey = "";
 
   private hovered: UnitView | null = null;
@@ -281,7 +280,6 @@ export class MapCanvas {
       // Morph from the shapes on screen, unless this is a different file.
       this.shapesFrom = sameFile && animate ? shapesOnScreen : next;
       this.shapesTo = next;
-      this.ghostShapes = yearShapes(population.file, population.base);
       if (!sameFile) this.flat = { x: 0, y: 0, zoom: 1 };
       this.shapesKey = key;
     } else {
@@ -774,13 +772,6 @@ export class MapCanvas {
         context.stroke(outline);
       }
     }
-    // The base year's cartogram, dashed on top: growth shows as a shape spilling over its outline.
-    context.strokeStyle = palette.ghost;
-    context.lineWidth = 0.8 / k;
-    context.setLineDash([3 / k, 3 / k]);
-    context.beginPath();
-    for (const shape of this.ghostShapes.values()) path(shape);
-    context.stroke();
     context.restore();
   }
 }
