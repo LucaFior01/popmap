@@ -1,76 +1,136 @@
-// The choropleth colour scale (SPEC section 8.2).
+// The choropleth colour scale (SPEC section 8.2, ADR 0030).
 //
-// Diverging and symmetric about "no change", in ColorBrewer's purple–orange
+// Diverging about "no change", in the colours of ColorBrewer's purple–orange
 // scheme, which stays distinguishable for the common forms of colour
-// blindness: orange for decline, purple for growth. For a given base year
-// the domain is fixed while the comparison year moves, so dragging shows
-// change rather than rescaling: it spans the largest deviation from "no
-// change" over every comparison year for that base.
+// blindness: orange for decline, purple for growth.
+//
+// The scale is lopsided: each side runs from the neutral colour to its full
+// colour over its own range. Over 1950–2026 countries grew by up to 6.9% a
+// year but shrank by at most 1.4%; a symmetric scale would spend half its
+// colours on declines that never happen. The legend is drawn to scale, so
+// the short side looks short.
+//
+// For a given base year the domain is fixed while the comparison year moves
+// (SPEC section 8.2, ADR 0027), so dragging shows change rather than
+// rescaling. One scale serves every layer of the map (ADR 0029), so a place
+// keeps its colour as the map zooms from countries to provinces.
 
-import { interpolatePuOr, schemePuOr } from "d3-scale-chromatic";
-import { scaleDiverging, scaleQuantize } from "d3-scale";
+import { interpolateLab, piecewise } from "d3-interpolate";
 import type { ScaleType } from "./state";
 
-export const CLASSES = 9; // odd, so the middle class is "about no change"
+export type Theme = "light" | "dark";
+
+/** Classes on each side of "no change" in a classed scale. */
+export const CLASSES_PER_SIDE = 4;
 
 export interface ColourScale {
   colour: (value: number) => string;
   domain: [number, number, number]; // low, no change, high
   classes: number[]; // class boundaries for a classed scale; empty when continuous
 }
-// Values outside the domain take the colour at its end (the scales clamp).
-
-/** The largest |value − centre| over all values; at least a small positive number. */
-export function largestDeviation(values: Iterable<number>, centre: number): number {
-  let largest = 0;
-  for (const value of values) {
-    if (Number.isFinite(value)) largest = Math.max(largest, Math.abs(value - centre));
-  }
-  return largest > 0 ? largest : 1e-9;
-}
+// Values outside the domain take the colour at its end.
 
 export const OUTLIER_QUANTILE = 0.98;
-export const OUTLIER_RATIO = 3;
+/**
+ * Lower than ADR 0025's 3: each side now has its own, smaller sample. On
+ * 2014–2025 one Bulgarian NUTS 3 region at −5.9% a year (2.8 times the
+ * 98th percentile) would otherwise set the whole decline side.
+ */
+export const OUTLIER_RATIO = 2;
+/** The short side spans at least this share of the long one (ADR 0030). */
+export const SHORT_SIDE_SHARE = 0.1;
 
 /**
- * The half-width of the colour domain (ADR 0025). Normally the largest
- * deviation, as ADR 0013 says. But when that is more than `OUTLIER_RATIO`
- * times the deviation at the 98th percentile, a few extreme units would
- * wash every other colour out (the Gulf states grew more than 100-fold
- * since 1950): the domain is then the 98th percentile, and the outliers
- * take the colour at its end.
+ * How far one side of the scale reaches, from the deviations (all ≥ 0) on
+ * that side (ADR 0025, applied to each side on its own). Normally the
+ * largest deviation. But when that is more than `OUTLIER_RATIO` (2) times the
+ * deviation at the 98th percentile, a few extreme units would wash every
+ * other colour out (the Gulf states grew more than 100-fold since 1950):
+ * the side then stops at the 98th percentile, and the outliers take the
+ * colour at its end. 0 when the side has no values.
  */
-export function colourDeviation(values: Iterable<number>, centre: number): number {
-  const deviations = [...values]
-    .filter((v) => Number.isFinite(v))
-    .map((v) => Math.abs(v - centre))
-    .sort((a, b) => a - b);
-  const largest = largestDeviation(deviations, 0);
-  if (deviations.length === 0) return largest;
-  const position = Math.min(deviations.length - 1, Math.floor(OUTLIER_QUANTILE * deviations.length));
-  const typical = deviations[position] ?? largest;
-  return typical > 0 && largest > OUTLIER_RATIO * typical ? typical : largest;
+export function sideExtent(deviations: readonly number[]): number {
+  const sorted = deviations.filter((d) => Number.isFinite(d) && d > 0).sort((a, b) => a - b);
+  const largest = sorted[sorted.length - 1];
+  if (largest === undefined) return 0;
+  const position = Math.min(sorted.length - 1, Math.floor(OUTLIER_QUANTILE * sorted.length));
+  const typical = sorted[position] ?? largest;
+  return largest > OUTLIER_RATIO * typical ? typical : largest;
 }
 
-// d3's PuOr runs from purple (0) to orange (1); it is reversed here so
-// that decline is orange and growth purple.
-const fromOrangeToPurple = (t: number): string => interpolatePuOr(1 - t);
-
-export function colourScale(centre: number, deviation: number, type: ScaleType): ColourScale {
-  const low = centre - deviation;
-  const high = centre + deviation;
-  if (type === "continuous") {
-    const scale = scaleDiverging(fromOrangeToPurple).domain([low, centre, high]).clamp(true);
-    return { colour: (v) => scale(v), domain: [low, centre, high], classes: [] };
+/**
+ * The domain [low, centre, high] for a set of values. Each side reaches its
+ * own extent, but never less than `floor` nor less than a tenth of the
+ * other side: without that, a handful of units that barely shrank would be
+ * painted the deepest orange. The low end stops at `lowest`, the value
+ * below which a measure cannot go.
+ */
+export function colourDomain(
+  values: Iterable<number>,
+  centre: number,
+  floor: number,
+  lowest = Number.NEGATIVE_INFINITY,
+): [number, number, number] {
+  const below: number[] = [];
+  const above: number[] = [];
+  for (const value of values) {
+    if (!Number.isFinite(value)) continue;
+    if (value < centre) below.push(centre - value);
+    else if (value > centre) above.push(value - centre);
   }
-  const colours = [...(schemePuOr[CLASSES] as readonly string[])].reverse();
-  const scale = scaleQuantize<string>().domain([low, high]).range(colours);
-  return {
-    colour: (v) => scale(v),
-    domain: [low, centre, high],
-    classes: scale.thresholds(),
-  };
+  let down = sideExtent(below);
+  let up = sideExtent(above);
+  down = Math.max(down, floor, SHORT_SIDE_SHARE * up);
+  up = Math.max(up, floor, SHORT_SIDE_SHARE * down);
+  // A tenth of +1,000% would reach -100%, which no population can go below.
+  return [Math.max(lowest, centre - down), centre, centre + up];
 }
 
-/** Colour of a missing value (the annualised rate when t = b). */
-export const NO_DATA = "#d9d9d9";
+// The colour stops of each side, from the neutral colour outwards. On the
+// light theme stronger colours are darker; on the dark theme, lighter.
+// The outer stops are ColorBrewer PuOr's ends.
+const RAMPS: Record<Theme, { decline: string[]; growth: string[]; neutral: string }> = {
+  light: {
+    neutral: "#ece6da",
+    decline: ["#ece6da", "#f6c88f", "#e08214", "#b35806", "#7f3b08"],
+    growth: ["#ece6da", "#d0c9e6", "#998ec3", "#5e3c99", "#2d004b"],
+  },
+  dark: {
+    neutral: "#2c3139",
+    decline: ["#2c3139", "#6e4125", "#b5652a", "#eb9646", "#ffc98a"],
+    growth: ["#2c3139", "#463f74", "#7466ba", "#aa9df1", "#ded6ff"],
+  },
+};
+
+/** The neutral colour of a theme: what "no change" looks like. */
+export function neutralColour(theme: Theme): string {
+  return RAMPS[theme].neutral;
+}
+
+/**
+ * The colour scale for a domain. Continuous: each side interpolated in Lab
+ * space (even steps of lightness) from neutral to its end. Classed: each
+ * side cut into `CLASSES_PER_SIDE` equal classes, each coloured at its middle.
+ */
+export function colourScale(domain: [number, number, number], type: ScaleType, theme: Theme): ColourScale {
+  const [low, centre, high] = domain;
+  const decline = piecewise(interpolateLab, RAMPS[theme].decline);
+  const growth = piecewise(interpolateLab, RAMPS[theme].growth);
+  // Position on a side: 0 at no change, 1 at that side's end.
+  const position = (value: number): number =>
+    value < centre ? Math.min(1, (centre - value) / (centre - low)) : Math.min(1, (value - centre) / (high - centre));
+  const classOf = (p: number): number => (Math.min(CLASSES_PER_SIDE - 1, Math.floor(p * CLASSES_PER_SIDE)) + 0.5) / CLASSES_PER_SIDE;
+
+  const colour = (value: number): string => {
+    if (value === centre) return type === "classed" ? growth(classOf(0)) : RAMPS[theme].neutral;
+    const p = type === "classed" ? classOf(position(value)) : position(value);
+    return value < centre ? decline(p) : growth(p);
+  };
+  const classes: number[] = [];
+  if (type === "classed") {
+    for (let i = 1; i < CLASSES_PER_SIDE; i += 1) classes.push(low + ((centre - low) * i) / CLASSES_PER_SIDE);
+    classes.push(centre);
+    for (let i = 1; i < CLASSES_PER_SIDE; i += 1) classes.push(centre + ((high - centre) * i) / CLASSES_PER_SIDE);
+  }
+  return { colour, domain, classes };
+}
