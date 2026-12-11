@@ -14,7 +14,7 @@ import { loadCartogram, type CartogramFile } from "./contiguous";
 import { downloadCsv, tableCsv } from "./csv";
 import { loadScope, type SiteData } from "./data";
 import { dateLabel, t, unitName, type StringKey } from "./i18n";
-import { LAYERS, PLACES, TIER_FADE, placeOf, tierOpacity, type LayerSpec } from "./layers";
+import { LAYERS, PLACES, TIER_FADE, coversPeriod, placeOf, tierOpacity, type LayerSpec } from "./layers";
 import { markLegend, renderLegend } from "./legend";
 import { MapCanvas, type Content, type LayerContent, type Palette } from "./map";
 import { spansBreak, type ColourMetric } from "./metrics";
@@ -23,7 +23,7 @@ import { POPULATION_LEVEL, SCOPES, WIDER_PLACE, type Scope } from "./scope";
 import { type AppState, type Language, type MapType, type ScaleType, decodeState, defaultState, encodeState } from "./state";
 import { FIT_REGIONS, STORIES, currentStory, insideFit, type FitId, type Story } from "./stories";
 import { THEME_CHOICES, resolveTheme, storeChoice, storedChoice, watchSystemTheme, type ThemeChoice } from "./theme";
-import { Timeline } from "./timeline";
+import { Timeline, playPace } from "./timeline";
 import { colourScaleFor, layerExists, totalIndex, unitViews, type LayerData, type UnitView } from "./view";
 
 const DRAG_MS = 180; // colour change while a handle is dragged: short, so it follows the hand
@@ -69,6 +69,7 @@ function readPalette(root: HTMLElement): Palette {
     noData: css("--map-nodata"),
     noDataLine: css("--map-nodata-line"),
     ghost: css("--map-ghost"),
+    breakDot: css("--map-break"),
   };
 }
 
@@ -282,6 +283,15 @@ function start(world: SiteData): void {
     }
     // Regions without figures are left out and show their country; only countries are hatched.
     if (unitsOnScreen().some((u) => !u.hasData && u.layer.spec.tier === 0)) lines.push(t(lang, "no_data_note"));
+    // Dots on the map only; the cartogram's shapes are too small for them, so the card says it (ADR 0035).
+    if (unitsOnScreen().some((u) => u.broken)) {
+      lines.push(t(lang, content?.population ? "break_card_note" : "break_dots_note"));
+    }
+    // Only Italy reports its corrections; say so wherever the option is on and Italy is in the period.
+    const italy = scopes.get("italy");
+    if (state.corrections && italy !== undefined && coversPeriod(italy.table.years, base, comparison)) {
+      lines.push(t(lang, "corrections_note"));
+    }
     if (population) {
       const shown = cartogramPlace();
       if (shown !== state.focus) {
@@ -374,11 +384,11 @@ function start(world: SiteData): void {
       start: `${t(state.lang, "base_year")} ${state.base}`,
       end: `${t(state.lang, "comparison_year")} ${state.comparison}`,
     });
-    byId("period").textContent = `${state.base}–${state.comparison}`;
     for (const button of all("[data-map]")) button.setAttribute("aria-pressed", String(button.dataset["map"] === state.map));
     for (const button of all("[data-lang]")) button.setAttribute("aria-pressed", String(button.dataset["lang"] === state.lang));
     byId<HTMLSelectElement>("metric").value = state.metric;
     byId<HTMLInputElement>("relative").checked = state.relative;
+    byId<HTMLInputElement>("corrections").checked = state.corrections;
     for (const input of all<HTMLInputElement>("input[name=scale]")) input.checked = input.value === state.scale;
     const play = byId("play");
     play.setAttribute("aria-pressed", String(playing !== null));
@@ -392,6 +402,8 @@ function start(world: SiteData): void {
     const centre = placeAt(view, canvas.size, [canvas.size.width / 2, canvas.size.height / 2]);
     const place =
       state.map === "population" ? cartogramPlace() : centre === null ? "world" : placeOf(centre, pixelsPerRadian(view, canvas.size));
+    const measure = t(state.lang, state.relative ? "legend_title_relative" : `legend_title_${state.metric}`, { year: state.base });
+    byId("period").textContent = `${measure} · ${t(state.lang, `scope_${place}` as StringKey)} · ${state.base}–${state.comparison}`;
     for (const button of all<HTMLButtonElement>("[data-place]")) {
       const name = button.dataset["place"] as Scope;
       button.setAttribute("aria-current", String(name === place));
@@ -425,7 +437,9 @@ function start(world: SiteData): void {
       metric: state.metric,
       relative: state.relative,
       lang,
+      base: state.base,
       beyond: { low: values.some((u) => u.value < low), high: values.some((u) => u.value > high) },
+      breaks: !content.population && unitsOnScreen().some((u) => u.broken),
     });
     showNotes();
     showCard();
@@ -478,8 +492,8 @@ function start(world: SiteData): void {
     syncControls();
   }
 
-  // Play: the end handle runs from the start year to the latest. A long
-  // period steps faster, so a whole run takes about 15 seconds at most.
+  // Play: the end handle runs from the start year to the latest, at a pace
+  // set by the number of steps (playPace): few steps play slowly.
   // When the place in focus has its own years and the start is one of them
   // (Italy before 1982 has only census years), Play steps through those, so
   // the place's own detail stays on screen at every step instead of
@@ -492,9 +506,9 @@ function start(world: SiteData): void {
     const own = scopes.get(state.focus)?.table.years ?? years;
     const run = (own.includes(state.base) ? own : years).filter((year) => year > state.base);
     if (run.length === 0) return;
-    const stepMs = Math.max(220, Math.min(700, 15_000 / run.length));
+    const { stepMs, tweenMs } = playPace(run.length);
     let step = 0;
-    update({ comparison: run[0] ?? state.base });
+    update({ comparison: run[0] ?? state.base }, tweenMs);
     playing = window.setInterval(() => {
       step += 1;
       const next = run[step];
@@ -502,7 +516,7 @@ function start(world: SiteData): void {
         stopPlaying();
         return;
       }
-      update({ comparison: next }, stepMs - 40);
+      update({ comparison: next }, tweenMs);
     }, stepMs);
     syncControls();
   });
@@ -550,6 +564,9 @@ function start(world: SiteData): void {
   );
   byId<HTMLInputElement>("relative").addEventListener("change", (event) =>
     update({ relative: (event.target as HTMLInputElement).checked }),
+  );
+  byId<HTMLInputElement>("corrections").addEventListener("change", (event) =>
+    update({ corrections: (event.target as HTMLInputElement).checked }),
   );
   for (const input of all<HTMLInputElement>("input[name=scale]")) {
     input.addEventListener("change", () => update({ scale: input.value as ScaleType }));

@@ -1,4 +1,5 @@
-import { geoAzimuthalEqualArea, geoEqualEarth } from "d3-geo";
+import { geoArea, geoAzimuthalEqualArea, geoEqualEarth, geoPath } from "d3-geo";
+import type { Feature, Polygon } from "geojson";
 import { describe, expect, it } from "vitest";
 import {
   adaptiveProjection,
@@ -47,6 +48,27 @@ describe("adaptive projection (ADR 0029)", () => {
     for (const zoom of [1, 2, 3, 10]) {
       const view: GeoView = { lon: 20, lat: 50, zoom };
       expect(distance(adaptiveProjection(view, FRAME)([20, 50]), [720, 450])).toBeLessThan(0.01);
+    }
+  });
+
+  it("cuts a shape at the far meridian while the projections blend", () => {
+    // Seen from lon 40°, the far meridian (-140°) runs along the Alaska–Yukon
+    // border. Cut only by the far-side circle, a shape across it was joined
+    // from one edge of the map to the other and filled a band right across
+    // the map (seen at zoom 1.8). Cut along the meridian too, its two halves
+    // keep the area an equal-area projection gives them.
+    const square: Feature<Polygon> = {
+      type: "Feature",
+      properties: {},
+      geometry: {
+        type: "Polygon",
+        coordinates: [[[-146, 52], [-134, 52], [-134, 62], [-146, 62], [-146, 52]]],
+      },
+    };
+    for (const zoom of [1, 1.6, 1.8, 2.2, 2.8]) {
+      const projection = adaptiveProjection({ lon: 40, lat: 25, zoom }, FRAME);
+      const expected = geoArea(square) * projection.scale() ** 2;
+      expect(geoPath(projection).area(square) / expected, `zoom ${zoom}`).toBeCloseTo(1, 0);
     }
   });
 });

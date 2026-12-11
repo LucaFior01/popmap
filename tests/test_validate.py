@@ -13,6 +13,7 @@ from popmap.validate import (
     REPORT,
     Transfer,
     ValidationError,
+    check_balance_join,
     check_census_join,
     check_eurostat_provinces,
     check_eurostat_sardinia,
@@ -76,14 +77,14 @@ def test_overlap_must_be_exact():
     assert check_overlap(overlap.assign(posas=600)).passed
 
 
-def province_rows(years: list[int], values: list[int]) -> pd.DataFrame:
+def province_years(years: list[int], values: list[int]) -> pd.DataFrame:
     return pd.DataFrame({"level": "province", "code": "201", "year": years, "population": values})
 
 
 def test_census_join_allows_small_gaps_only():
-    censuses = province_rows([1991, 2001], [1000, 1000])
-    assert check_census_join(province_rows([1992, 2002], [1009, 1009]), censuses).passed
-    result = check_census_join(province_rows([1992, 2002], [1009, 1011]), censuses)
+    censuses = province_years([1991, 2001], [1000, 1000])
+    assert check_census_join(province_years([1992, 2002], [1009, 1009]), censuses).passed
+    result = check_census_join(province_years([1992, 2002], [1009, 1011]), censuses)
     assert not result.passed
     assert result.details == [
         {
@@ -98,9 +99,37 @@ def test_census_join_allows_small_gaps_only():
 
 def test_census_join_after_1981_allows_the_1982_reconstruction_its_gap():
     # ISTAT's 1982-1991 reconstruction starts 2.3% below the 1981 census in Lodi (ADR 0016).
-    censuses = province_rows([1981], [1000])
-    assert check_census_join(province_rows([1982], [977]), censuses).passed
-    assert not check_census_join(province_rows([1982], [969]), censuses).passed
+    censuses = province_years([1981], [1000])
+    assert check_census_join(province_years([1982], [977]), censuses).passed
+    assert not check_census_join(province_years([1982], [969]), censuses).passed
+
+
+def province_rows(populations: dict[str, int]) -> pd.DataFrame:
+    return pd.DataFrame(
+        {
+            "level": "province",
+            "unit_id": ["istat:2026-01-01:province:201"] * len(populations),
+            "ref_date": list(populations),
+            "population": list(populations.values()),
+        }
+    )
+
+
+def test_balance_must_end_on_the_next_january():
+    january = province_rows({"2024-01-01": 1000, "2025-01-01": 990})
+    assert check_balance_join(january, province_rows({"2025-01-01": 990})).passed
+    wrong = check_balance_join(january, province_rows({"2025-01-01": 995}))
+    assert not wrong.passed
+    assert wrong.details == [
+        {
+            "unit_id": "istat:2026-01-01:province:201",
+            "ref_date": "2025-01-01",
+            "balance": 995,
+            "january": 990,
+        }
+    ]
+    # A balance year with no 1 January to compare with is a failure, not a pass.
+    assert not check_balance_join(january, province_rows({"2026-01-01": 980})).passed
 
 
 def test_every_province_outside_sardinia_needs_its_own_nuts3():

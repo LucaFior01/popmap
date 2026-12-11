@@ -10,7 +10,7 @@ import { formatMetric } from "./format";
 import { dateLabel, formatInteger, t, type StringKey } from "./i18n";
 import { index, metricValue, relativeIndex, spansBreak, type MetricName } from "./metrics";
 import type { AppState } from "./state";
-import type { UnitView } from "./view";
+import { hasBreak, periodPopulations, type UnitView } from "./view";
 
 export interface CardContext {
   state: AppState;
@@ -110,10 +110,18 @@ export function cardContent(unit: UnitView, context: CardContext): HTMLElement[]
     );
   const list = element("dl", "card-rows");
   list.append(population(base, unit.pBase), population(comparison, unit.pComparison));
+  // ISTAT's census and registry corrections in the period (ADR 0036): shown
+  // whenever there are any, and left out of the change when the option is on.
+  const corrections = table.correctionsBetween(unit.unitId, base, comparison);
+  const excluded = state.corrections && corrections !== 0;
+  if (unit.hasData && corrections !== 0) {
+    list.append(row(t(lang, "corrections_row"), formatMetric(lang, "absolute", corrections)));
+  }
   if (unit.hasData) {
-    const value = (m: MetricName) =>
-      formatMetric(lang, m, metricValue(m, unit.pBase, unit.pComparison, table.time(base), table.time(comparison)));
-    list.append(row(t(lang, "absolute_change"), value("absolute")), row(t(lang, "percent_change"), value("percent")));
+    const [pB, pT] = periodPopulations(table, unit.unitId, base, comparison, state.corrections) ?? [unit.pBase, unit.pComparison];
+    const value = (m: MetricName) => formatMetric(lang, m, metricValue(m, pB, pT, table.time(base), table.time(comparison)));
+    const label = (key: StringKey) => (excluded ? t(lang, "excluding_corrections", { measure: t(lang, key) }) : t(lang, key));
+    list.append(row(label("absolute_change"), value("absolute")), row(label("percent_change"), value("percent")));
     if (metric !== "rate") list.append(row(t(lang, "rate"), value("rate")));
     if (state.relative && Number.isFinite(context.worldIndex)) {
       const relative = relativeIndex(index(unit.pBase, unit.pComparison), context.worldIndex);
@@ -124,6 +132,7 @@ export function cardContent(unit: UnitView, context: CardContext): HTMLElement[]
   // "a year" already names the growth rate; other measures say what they are.
   const parts: HTMLElement[] = [heading, source, headline];
   if (metric !== "rate" || state.relative) parts.push(headlineNote);
+  if (excluded) parts.push(element("p", "card-value-label", t(lang, "card_excluding_corrections")));
   const spark = sparkline(unit, state);
   if (spark !== null) {
     const wrap = element("div", "card-spark-wrap");
@@ -135,8 +144,9 @@ export function cardContent(unit: UnitView, context: CardContext): HTMLElement[]
     if (spansBreak(base, comparison, [note])) parts.push(element("p", "card-warning", t(lang, "break_warning", { note: note[lang] })));
   }
   const unitBreaks = table.unitBreaks(unit.unitId, Math.min(base, comparison), Math.max(base, comparison));
-  if (unitBreaks.length > 0) {
-    parts.push(element("p", "card-warning", t(lang, "unit_break_warning", { years: unitBreaks.join(", ") })));
+  if (unitBreaks.length > 0 && hasBreak(table, unit.unitId, state)) {
+    const key = spec.scope === "italy" ? "unit_break_warning_italy" : "unit_break_warning";
+    parts.push(element("p", "card-warning", t(lang, key, { years: unitBreaks.join(", ") })));
   }
   return parts;
 }

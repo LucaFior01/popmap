@@ -17,7 +17,8 @@ import pytest
 from popmap import build_crosswalk as step3
 from popmap import fetch_boundaries as step2
 from popmap import fetch_population as step1
-from popmap.harmonise import harmonise_adapter
+from popmap.corrections import CORRECTIONS_TABLE
+from popmap.harmonise import harmonise, harmonise_adapter
 from popmap.istat import census, intercensal
 from popmap.istat.adapter import IstatAdapter
 from popmap.istat.boundaries import read_boundaries
@@ -71,6 +72,19 @@ def interim(tmp_path: Path) -> Path:
             "is_estimate": [False, False, True, True],
         }
     ).to_parquet(folder / step1.POSAS_TABLE)
+    # The 2020 balance ends on POSAS 2021 (ADR 0036). It is on the list of
+    # 31 December 2020, before the merger. Old loses 12 people to corrections:
+    # 3% of 390, a break for its reference municipality.
+    pd.DataFrame(
+        {
+            "municipality_code": ["001001", "001099"],
+            "year": [2020, 2020],
+            "start": [2615, 395],
+            "end": [2620, 380],
+            "correction": [3, -12],
+            "is_provisional": [False, False],
+        }
+    ).to_parquet(folder / step1.BALANCE_TABLE)
     for name in (step1.DOWNLOADS_LIST, step3.DOWNLOADS_LIST):
         (folder / name).write_text("[]")
     census_table = pd.DataFrame(
@@ -161,6 +175,38 @@ def test_harmonised_table_conserves_people_at_every_level(interim):
     assert census_1951["ref_date"].item() == "1951-11-04"
     merged = table[(table["code"] == "001002") & (table["year"] == 2019)]
     assert merged["population"].item() == 390
+
+
+def test_corrections_are_dated_on_the_next_january_on_the_list_at_year_end(interim):
+    corrections = make_adapter(interim).corrections()
+    assert corrections[["source_code", "ref_date", "list_date", "population"]].to_dict(
+        orient="records"
+    ) == [
+        {
+            "source_code": "001001",
+            "ref_date": "2021-01-01",
+            "list_date": "2020-12-31",
+            "population": 3,
+        },
+        {
+            "source_code": "001099",
+            "ref_date": "2021-01-01",
+            "list_date": "2020-12-31",
+            "population": -12,
+        },
+    ]
+
+
+def test_harmonise_writes_corrections_and_flags_large_ones_as_breaks(interim):
+    table = harmonise(make_adapter(interim), interim)
+    corrections = pd.read_parquet(interim / CORRECTIONS_TABLE)
+    by_unit = corrections.set_index(["level", "code"])["population"]
+    assert by_unit.loc[("municipality", "001002")] == -12
+    assert by_unit.loc[("province", "201")] == -9
+    flagged = table[table["flags"].str.contains("break")]
+    # -12 is 3% of 001002's 390 in 2019; -9 is 0.3% of the province's 3,000.
+    assert list(zip(flagged["code"], flagged["year"], strict=True)) == [("001002", 2021)]
+    assert flagged["flags"].item() == "break;estimate"
 
 
 def test_reconstruction_overlap_compares_2019_on_reference_units(interim):

@@ -27,6 +27,9 @@ export interface UnitView {
   value: number; // the selected measure (NaN where undefined or without data)
   hasData: boolean;
   inFit: boolean; // in the region a story fitted the colours to (always true without one); others are drawn faded (ADR 0037)
+  // The unit's own series has a break within the period (Eurostat's "b", or
+  // ISTAT's large census corrections while they are counted): drawn dotted (ADR 0035).
+  broken: boolean;
 }
 
 /** True when a layer is loaded and its source covers both years (ADR 0029). */
@@ -102,6 +105,39 @@ export function yearsForScale(
   return side.filter((year) => Math.abs(year - base) >= shortest);
 }
 
+/**
+ * A unit's populations in the base and comparison years, or undefined where
+ * one is missing. With `excludeCorrections`, the census and registry
+ * corrections made between the two dates are taken off the later one, so
+ * the change counts only births, deaths and moves (ADR 0036). Taking them
+ * off the later date in both directions keeps index(b, t) × index(t, b) = 100².
+ */
+export function periodPopulations(
+  table: PopulationTable,
+  unitId: string,
+  base: number,
+  comparison: number,
+  excludeCorrections: boolean,
+): [number, number] | undefined {
+  const pBase = table.get(unitId, base);
+  const pComparison = table.get(unitId, comparison);
+  if (pBase === undefined || pComparison === undefined) return undefined;
+  if (!excludeCorrections) return [pBase, pComparison];
+  const corrections = table.correctionsBetween(unitId, base, comparison);
+  return comparison >= base ? [pBase, pComparison - corrections] : [pBase - corrections, pComparison];
+}
+
+/**
+ * True if the unit's own series has a break within the period. ISTAT's
+ * breaks are its large census corrections (ADR 0035), so they no longer
+ * count once the corrections are taken out (ADR 0036).
+ */
+export function hasBreak(table: PopulationTable, unitId: string, state: AppState): boolean {
+  if (state.corrections && table.hasCorrections) return false;
+  const [low, high] = [Math.min(state.base, state.comparison), Math.max(state.base, state.comparison)];
+  return table.unitBreaks(unitId, low, high).length > 0;
+}
+
 function valueOf(
   table: PopulationTable,
   state: AppState,
@@ -109,10 +145,9 @@ function valueOf(
   comparison: number,
   relativeTo: number | undefined,
 ): number {
-  const pBase = table.get(unitId, state.base);
-  const pComparison = table.get(unitId, comparison);
-  if (pBase === undefined || pComparison === undefined) return Number.NaN;
-  return metricValue(state.metric, pBase, pComparison, table.time(state.base), table.time(comparison), relativeTo);
+  const pair = periodPopulations(table, unitId, state.base, comparison, state.corrections);
+  if (pair === undefined) return Number.NaN;
+  return metricValue(state.metric, pair[0], pair[1], table.time(state.base), table.time(comparison), relativeTo);
 }
 
 /** "Relative to the world": the world's index for a comparison year, or undefined when not relative. */
@@ -170,6 +205,7 @@ export function unitViews(
       value: valueOf(layer.table, state, unitId, state.comparison, total),
       hasData,
       inFit: inFit(state.fit, layer.spec.scope, feature.properties.code, feature.properties.parent),
+      broken: hasData && hasBreak(layer.table, unitId, state),
     };
   });
 }
