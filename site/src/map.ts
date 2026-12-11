@@ -8,8 +8,8 @@
 // that 60 times a second for thousands of shapes.
 //
 // While only colours change (dragging a year), the projected outlines are
-// kept as Path2D objects and refilled. Colours and cartogram sizes tween
-// from their old to their new value, so a change of year is smooth.
+// kept as Path2D objects and refilled. Colours tween from their old to their
+// new value, so a change of year is smooth.
 //
 // The population cartogram (ADR 0028) is a flat picture instead: its shapes
 // are drawn in the file's own coordinates and zoomed with the canvas
@@ -17,7 +17,6 @@
 
 import { geoBounds, geoGraticule10, geoPath, type GeoPermissibleObjects, type GeoProjection } from "d3-geo";
 import { interpolateRgb, interpolateZoom } from "d3-interpolate";
-import { drawingOrder } from "./cartogram";
 import type { ColourScale } from "./colour";
 import { blendShapes, type CartogramFile, type CartogramShape, yearShapes } from "./contiguous";
 import { tierOpacity, type LayerSpec } from "./layers";
@@ -64,7 +63,6 @@ export interface PopulationContent {
 export interface Content {
   layers: LayerContent[]; // the layers that exist for the period, in drawing order
   scale: ColourScale;
-  cartogram: boolean; // the change cartogram (ADR 0012)
   population: PopulationContent | null; // set: the population cartogram replaces the layers
 }
 
@@ -78,7 +76,7 @@ export interface MapCallbacks {
 interface Hit {
   unit: UnitView;
   path: Path2D;
-  transform: DOMMatrix | null; // the change cartogram's scaling, if any
+  transform: DOMMatrix | null; // the population cartogram's file-to-screen transform, if any
 }
 
 const WHEEL_SPEED = 0.0022;
@@ -119,11 +117,9 @@ export class MapCanvas {
   private detailed = false; // full shapes rather than simplified ones
   private hits: Hit[] = [];
 
-  // Tweens of colours and cartogram factors, by "layer|unit".
+  // Tweens of colours, by "layer|unit".
   private colourFrom = new Map<string, string>();
   private colourTo = new Map<string, string>();
-  private factorFrom = new Map<string, number>();
-  private factorTo = new Map<string, number>();
   private tweenStart = 0;
   private tweenDuration = 0;
 
@@ -239,26 +235,21 @@ export class MapCanvas {
   }
 
   /**
-   * New content: colours (and cartogram sizes) tween from what is on screen
+   * New content: colours (and population cartogram shapes) tween from what is on screen
    * to the new values over `duration` ms; 0 changes them at once.
    */
   setContent(content: Content, duration: number): void {
     const now = performance.now();
     const shown = (key: string): string | undefined => this.colourAt(key, now);
-    const factorShown = (key: string): number => this.factorAt(key, now);
     const nextColours = new Map<string, string>();
-    const nextFactors = new Map<string, number>();
     const units = content.population ? content.population.units.map((u) => ["pop", u] as const) : content.layers.flatMap((layer) => layer.units.map((u) => [layer.spec.id, u] as const));
     for (const [layer, unit] of units) {
       const key = `${layer}|${unit.unitId}`;
       nextColours.set(key, Number.isFinite(unit.value) ? content.scale.colour(unit.value) : "");
-      nextFactors.set(key, content.cartogram ? unit.factor : 1);
     }
     const animate = duration > 0 && !reducedMotion();
     this.colourFrom = new Map([...nextColours.keys()].map((key) => [key, (animate ? shown(key) : undefined) ?? nextColours.get(key) ?? ""]));
-    this.factorFrom = new Map([...nextFactors.keys()].map((key) => [key, animate && this.factorTo.has(key) ? factorShown(key) : (nextFactors.get(key) ?? 1)]));
     this.colourTo = nextColours;
-    this.factorTo = nextFactors;
     this.tweenStart = now;
     this.tweenDuration = animate ? duration : 0;
 
@@ -488,12 +479,6 @@ export class MapCanvas {
     return interpolateRgb(from, to)(t);
   }
 
-  private factorAt(key: string, now: number): number {
-    const to = this.factorTo.get(key) ?? 1;
-    const from = this.factorFrom.get(key) ?? to;
-    return from + (to - from) * this.tweenProgress(now);
-  }
-
   private currentShapes(now: number): Map<string, CartogramShape> {
     const t = this.tweenProgress(now);
     const shapes = new Map<string, CartogramShape>();
@@ -622,18 +607,7 @@ export class MapCanvas {
 
     for (const { layer, opacity } of visible) {
       context.globalAlpha = opacity;
-      const units = content.cartogram
-        ? drawingOrder(layer.units, (u) => this.factorAt(`${layer.spec.id}|${u.unitId}`, now))
-        : layer.units;
-      if (content.cartogram) {
-        // The true outlines stay behind as thin ghost lines (ADR 0012).
-        context.strokeStyle = palette.ghost;
-        context.lineWidth = 0.6;
-        for (const unit of units) {
-          const outline = this.outline(projection, layer, unit);
-          if (outline !== null) context.stroke(outline);
-        }
-      }
+      const units = layer.units;
       for (const unit of units) {
         // A region or province without figures is left out, so the country
         // below shows through; only a country without figures is hatched.
@@ -642,31 +616,10 @@ export class MapCanvas {
         if (outline === null) continue;
         const unitKey = `${layer.spec.id}|${unit.unitId}`;
         context.fillStyle = this.fillFor(unitKey, now);
-        let transform: DOMMatrix | null = null;
-        if (content.cartogram) {
-          const factor = this.factorAt(unitKey, now);
-          const centre = projection([unit.feature.properties.cx, unit.feature.properties.cy]);
-          if (centre !== null && factor !== 1) {
-            transform = new DOMMatrix()
-              .translate(centre[0], centre[1])
-              .scale(factor)
-              .translate(-centre[0], -centre[1]);
-          }
-        }
-        if (transform !== null) {
-          context.save();
-          context.transform(transform.a, transform.b, transform.c, transform.d, transform.e, transform.f);
-          context.fill(outline);
-          context.strokeStyle = palette.borderFine;
-          context.lineWidth = 0.5 / transform.a;
-          context.stroke(outline);
-          context.restore();
-        } else {
-          context.fill(outline);
-        }
-        if (opacity > 0.5) this.hits.push({ unit, path: outline, transform });
+        context.fill(outline);
+        if (opacity > 0.5) this.hits.push({ unit, path: outline, transform: null });
       }
-      if (!content.cartogram && layer.spec.tier > 0) {
+      if (layer.spec.tier > 0) {
         context.strokeStyle = palette.borderFine;
         context.lineWidth = layer.spec.tier === 1 ? 0.6 : 0.45;
         for (const unit of units) {
@@ -680,7 +633,7 @@ export class MapCanvas {
 
     // Country borders on top of everything, a little heavier as the map zooms in.
     const world = content.layers.find((layer) => layer.spec.tier === 0);
-    if (world !== undefined && !content.cartogram) {
+    if (world !== undefined) {
       context.strokeStyle = palette.border;
       context.lineWidth = Math.min(2, 0.7 + scale / 2000);
       for (const unit of world.units) {
