@@ -76,7 +76,7 @@
   "about_not_shown": "Non mostrati",
   "about_projection": "Il {year} è una proiezione dell'ONU, non una stima dai dati.",
   "map_population": "Popolazione",
-  "population_note": "Ogni area è disegnata in proporzione alla sua popolazione al {comparison}; i confinanti restano uniti, quindi le forme si deformano. I contorni tratteggiati mostrano la stessa mappa al {base}. I colori mostrano la variazione.",
+  "population_note": "Ogni area è disegnata in proporzione alla sua popolazione al {comparison}; i confinanti restano uniti, quindi le forme si deformano. I colori mostrano la variazione.",
   "population_loading": "Caricamento del cartogramma della popolazione…",
   "population_left_out": "{count} aree fuori dalla cornice della mappa non fanno parte di questo cartogramma.",
   "dek": "Variazione media annua per paese, regione e provincia. Ingrandisci l'Europa e l'Italia per avere più dettaglio.",
