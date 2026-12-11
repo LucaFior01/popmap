@@ -1,6 +1,6 @@
 # 0031. Visual design: a full-bleed map, a type pairing, light, dark and system themes, and an embed mode
 
-Status: Proposed (11 December 2026). The owner asked for a portfolio-quality look and a light / dark / system switch on 11 December 2026.
+Status: Accepted (11 December 2026). The owner accepted it in review of the pull request. The owner asked for a portfolio-quality look and a light / dark / system switch on 11 December 2026.
 
 ## Context
 

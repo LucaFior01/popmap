@@ -1,6 +1,6 @@
 # 0030. Colour: annualised growth rate by default, a lopsided diverging scale, one scale for every layer
 
-Status: Proposed (11 December 2026). The owner raised the problem and agreed to the approach in discussion on 11 December 2026. Amends ADRs 0013 and 0025; keeps ADR 0027.
+Status: Accepted (11 December 2026). The owner accepted it in review of the pull request. The owner raised the problem and agreed to the approach in discussion on 11 December 2026. Amends ADRs 0013 and 0025; keeps ADR 0027.
 
 ## Context
 

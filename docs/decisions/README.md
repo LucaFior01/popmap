@@ -31,8 +31,8 @@ Status values: **Proposed** (written, waiting for the owner's agreement), **Acce
 | [0026](0026-zoom-between-scopes.md) | One zoomable map that hands over between World, Europe and Italy | Superseded by 0029 |
 | [0027](0027-colour-domain-one-side-of-base.md) | Colour domain: only the comparison years on the slider's side of the base year | Accepted |
 | [0028](0028-contiguous-population-cartogram.md) | A contiguous population cartogram, precomputed per year | Accepted |
-| [0029](0029-one-continuous-map.md) | One continuous map: detail layers that fade in, on an adaptive projection | Proposed |
-| [0030](0030-colour-by-growth-rate-asymmetric-scale.md) | Colour: annualised growth rate by default, a lopsided diverging scale, one scale for every layer | Proposed |
-| [0031](0031-visual-design-themes-embedding.md) | Visual design: full-bleed map, type pairing, light/dark/system themes, embed mode | Proposed |
+| [0029](0029-one-continuous-map.md) | One continuous map: detail layers that fade in, on an adaptive projection | Accepted |
+| [0030](0030-colour-by-growth-rate-asymmetric-scale.md) | Colour: annualised growth rate by default, a lopsided diverging scale, one scale for every layer | Accepted |
+| [0031](0031-visual-design-themes-embedding.md) | Visual design: full-bleed map, type pairing, light/dark/system themes, embed mode | Accepted |
 
 All facts about external sources in these records were checked against the live sources on 3 December 2026. The raw responses were kept outside the repository; the queries are given in full so they can be re-run.

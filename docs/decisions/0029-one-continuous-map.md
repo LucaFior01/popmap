@@ -1,6 +1,6 @@
 # 0029. One continuous map: detail layers that fade in, on an adaptive projection
 
-Status: Proposed (11 December 2026). The owner chose this direction in discussion on 11 December 2026, over polishing the hand-over of ADR 0026. Supersedes ADR 0026; amends ADRs 0020 and 0023.
+Status: Accepted (11 December 2026). The owner accepted it in review of the pull request. The owner chose this direction in discussion on 11 December 2026, over polishing the hand-over of ADR 0026. Supersedes ADR 0026; amends ADRs 0020 and 0023.
 
 ## Context
 
