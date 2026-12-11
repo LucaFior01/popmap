@@ -8,6 +8,7 @@ import type { PopulationTable, UnitFeature } from "./data";
 import { coversPeriod, replacedByItaly, type LayerSpec } from "./layers";
 import { index, lowestValue, metricValue, noChange, scaleFloor } from "./metrics";
 import type { AppState } from "./state";
+import { inFit } from "./stories";
 
 /** One layer's data: its source table and its shapes. */
 export interface LayerData {
@@ -25,6 +26,7 @@ export interface UnitView {
   pComparison: number;
   value: number; // the selected measure (NaN where undefined or without data)
   hasData: boolean;
+  inFit: boolean; // in the region a story fitted the colours to (always true without one); others are drawn faded (ADR 0037)
 }
 
 /** True when a layer is loaded and its source covers both years (ADR 0029). */
@@ -124,6 +126,8 @@ function relativeTo(world: LayerData | undefined, state: AppState, comparison: n
  * unit of every layer that exists for the period, over every comparison
  * year on the slider's side of the base year that the layer has, so it
  * stays fixed while the comparison year moves and while the map zooms.
+ * When a story has fitted the colours to a region, only that region's
+ * units count (ADR 0037).
  */
 export function colourScaleFor(layers: readonly LayerData[], state: AppState, theme: Theme): ColourScale {
   const exists = (spec: LayerSpec) =>
@@ -132,7 +136,9 @@ export function colourScaleFor(layers: readonly LayerData[], state: AppState, th
   const values: number[] = [];
   for (const layer of layers) {
     if (!exists(layer.spec)) continue;
-    const features = drawnFeatures(layer, exists);
+    const features = drawnFeatures(layer, exists).filter((f) =>
+      inFit(state.fit, layer.spec.scope, f.properties.code, f.properties.parent),
+    );
     for (const year of yearsForScale(layer.table.years, state.base, state.comparison, state.metric)) {
       const total = relativeTo(world, state, year);
       for (const f of features) values.push(valueOf(layer.table, state, f.properties.unit_id, year, total));
@@ -163,6 +169,7 @@ export function unitViews(
       pComparison: pComparison ?? Number.NaN,
       value: valueOf(layer.table, state, unitId, state.comparison, total),
       hasData,
+      inFit: inFit(state.fit, layer.spec.scope, feature.properties.code, feature.properties.parent),
     };
   });
 }

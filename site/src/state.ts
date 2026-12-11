@@ -9,6 +9,7 @@
 import type { ColourMetric } from "./metrics";
 import type { GeoView } from "./projection";
 import { SCOPES, type Scope } from "./scope";
+import { FIT_IDS, type FitId } from "./stories";
 
 // "population" is the contiguous cartogram whose areas are populations
 // (ADR 0028). The non-contiguous "cartogram" of ADR 0012 was removed (ADR 0032).
@@ -26,6 +27,7 @@ export interface AppState {
   lang: Language;
   focus: Scope;
   view: GeoView | null; // null: fitted to `focus`
+  fit: FitId | null; // the region a story fitted the colours to; null: the whole map (ADR 0037)
 }
 
 const MAPS: readonly MapType[] = ["choropleth", "population"];
@@ -57,6 +59,7 @@ export function defaultState(years: readonly number[], lang: Language): AppState
     lang,
     focus: "world",
     view: null,
+    fit: null,
   };
 }
 
@@ -87,6 +90,7 @@ export function encodeState(state: AppState): string {
     scope: state.focus,
   });
   if (state.view !== null) params.set("v", encodeView(state.view));
+  if (state.fit !== null) params.set("fit", state.fit);
   return params.toString();
 }
 
@@ -104,13 +108,17 @@ function year(value: string | null, years: readonly number[], fallback: number):
  * with no data, the absolute measure that no longer colours the map, a
  * mangled view) falls back to `defaults`, so an old or edited link still
  * opens a sensible view. Links from before ADR 0029 named a map with
- * `scope=`: they open on that place.
+ * `scope=`: they open on that place. Links from before the timeline could
+ * have the comparison year before the base year: the years are swapped,
+ * since the start can no longer be after the end (ADR 0037).
  */
 export function decodeState(query: string, years: readonly number[], defaults: AppState): AppState {
   const params = new URLSearchParams(query);
+  const first = year(params.get("b"), years, defaults.base);
+  const second = year(params.get("t"), years, defaults.comparison);
   return {
-    base: year(params.get("b"), years, defaults.base),
-    comparison: year(params.get("t"), years, defaults.comparison),
+    base: Math.min(first, second),
+    comparison: Math.max(first, second),
     map: pick(legacyMap(params.get("map")), MAPS, defaults.map),
     metric: pick(params.get("metric"), METRICS, defaults.metric),
     relative: params.has("rel") ? params.get("rel") === "1" : defaults.relative,
@@ -118,5 +126,6 @@ export function decodeState(query: string, years: readonly number[], defaults: A
     lang: pick(params.get("lang"), LANGUAGES, defaults.lang),
     focus: pick(params.get("scope"), SCOPES, defaults.focus),
     view: decodeView(params.get("v")) ?? defaults.view,
+    fit: FIT_IDS.find((id) => id === params.get("fit")) ?? defaults.fit,
   };
 }

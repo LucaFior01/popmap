@@ -34,6 +34,16 @@ import {
 } from "./projection";
 import type { UnitView } from "./view";
 
+/**
+ * A unit's fill. Outside the region a story fitted the colours to, the
+ * colour is faded most of the way to "no change": those units were left
+ * out of the scale, so their colours would mostly sit at its ends (ADR 0037).
+ */
+function unitColour(scale: ColourScale, unit: UnitView): string {
+  const colour = scale.colour(unit.value);
+  return unit.inFit ? colour : interpolateRgb(colour, scale.colour(scale.domain[1]))(0.72);
+}
+
 /** The map's colours that are not data colours, read from the CSS (ADR 0031). */
 export interface Palette {
   sea: string;
@@ -249,7 +259,7 @@ export class MapCanvas {
     const units = content.population ? content.population.units.map((u) => ["pop", u] as const) : content.layers.flatMap((layer) => layer.units.map((u) => [layer.spec.id, u] as const));
     for (const [layer, unit] of units) {
       const key = `${layer}|${unit.unitId}`;
-      nextColours.set(key, Number.isFinite(unit.value) ? content.scale.colour(unit.value) : "");
+      nextColours.set(key, Number.isFinite(unit.value) ? unitColour(content.scale, unit) : "");
     }
     const animate = duration > 0 && !reducedMotion();
     this.colourFrom = new Map([...nextColours.keys()].map((key) => [key, (animate ? shown(key) : undefined) ?? nextColours.get(key) ?? ""]));

@@ -83,6 +83,15 @@ describe("one colour scale for every layer (ADR 0030)", () => {
   });
 });
 
+describe("colours fitted to a story's region (ADR 0037)", () => {
+  it("counts only the region's units", () => {
+    const world = layer("world:country", [2014, 2026], { a: [100, 110], b: [100, 400] }, { a: "NGA", b: "QAT" });
+    const state = { ...defaultState([2014, 2026], "en"), comparison: 2026, metric: "percent" as const };
+    expect(colourScaleFor([world], state, "light").domain[2]).toBeCloseTo(300, 6);
+    expect(colourScaleFor([world], { ...state, fit: "africa" }, "light").domain[2]).toBeCloseTo(10, 6);
+  });
+});
+
 describe("Italy in the Europe layers", () => {
   it("leaves out Europe's Italian units where Italy's own layer exists", () => {
     const europe = layer("europe:nuts2", [2014], { it: [1], de: [1] }, { it: "ITC4", de: "DE21" });
