@@ -76,21 +76,31 @@ def test_overlap_must_be_exact():
     assert check_overlap(overlap.assign(posas=600)).passed
 
 
-def test_census_join_allows_small_gaps_only():
-    def joined(january_2002: int) -> pd.DataFrame:
-        return pd.DataFrame(
-            {
-                "level": "province",
-                "code": "201",
-                "year": [2001, 2002],
-                "population": [1000, january_2002],
-            }
-        )
+def province_rows(years: list[int], values: list[int]) -> pd.DataFrame:
+    return pd.DataFrame({"level": "province", "code": "201", "year": years, "population": values})
 
-    assert check_census_join(joined(1009)).passed
-    result = check_census_join(joined(1011))
+
+def test_census_join_allows_small_gaps_only():
+    censuses = province_rows([1991, 2001], [1000, 1000])
+    assert check_census_join(province_rows([1992, 2002], [1009, 1009]), censuses).passed
+    result = check_census_join(province_rows([1992, 2002], [1009, 1011]), censuses)
     assert not result.passed
-    assert result.details == [{"code": "201", "census_2001": 1000, "january_2002": 1011}]
+    assert result.details == [
+        {
+            "code": "201",
+            "census": 2001,
+            "census_count": 1000,
+            "january_next_year": 1011,
+            "tolerance": 0.01,
+        }
+    ]
+
+
+def test_census_join_after_1981_allows_the_1982_reconstruction_its_gap():
+    # ISTAT's 1982-1991 reconstruction starts 2.3% below the 1981 census in Lodi (ADR 0016).
+    censuses = province_rows([1981], [1000])
+    assert check_census_join(province_rows([1982], [977]), censuses).passed
+    assert not check_census_join(province_rows([1982], [969]), censuses).passed
 
 
 def test_every_province_outside_sardinia_needs_its_own_nuts3():
@@ -186,7 +196,7 @@ def test_validate_writes_the_report_and_fails_on_a_difference(interim, tmp_path)
     harmonise(make_adapter(interim), interim)
     # The miniature has 3,000 people in Torino in 2021; Eurostat says 2,900.
     with pytest.raises(ValidationError, match="FAIL eurostat_provinces"):
-        validate(eurostat_client(2900), tmp_path / "raw", interim)
+        validate(eurostat_client(2900), tmp_path / "raw", interim, adapter=make_adapter(interim))
     report = json.loads((interim / REPORT).read_text(encoding="utf-8"))
     assert report["passed"] is False
     failing = next(c for c in report["checks"] if c["name"] == "eurostat_provinces")
@@ -198,6 +208,8 @@ def test_validate_writes_the_report_and_fails_on_a_difference(interim, tmp_path)
 
 def test_validate_passes_when_everything_agrees(interim, tmp_path):  # noqa: F811
     harmonise(make_adapter(interim), interim)
-    report = validate(eurostat_client(3000), tmp_path / "raw", interim)
+    report = validate(
+        eurostat_client(3000), tmp_path / "raw", interim, adapter=make_adapter(interim)
+    )
     assert report.passed
     assert report.eurostat_years == "2002-2021"

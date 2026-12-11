@@ -1,6 +1,6 @@
 # 0015. Census years on the map: exact dates, a snapping slider, no interpolation
 
-Status: Accepted (10 December 2026), as proposed.
+Status: Accepted (10 December 2026), as proposed. Amended by ADR 0016: from 1982 the figures are yearly, so the census-to-yearly break moves to 1981/1982 and the join check covers 1981, 1991 and 2001.
 
 ## Context
 
