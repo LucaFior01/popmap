@@ -142,7 +142,7 @@
   "excluding_corrections": "{measure}, senza correzioni",
   "card_excluding_corrections": "Senza le correzioni censuarie e anagrafiche dell'ISTAT: solo nascite, decessi e trasferimenti.",
   "corrections_note": "La variazione dell'Italia esclude le correzioni censuarie e anagrafiche dell'ISTAT (dal 2019): conta solo nascite, decessi e trasferimenti. Gli altri luoghi sono come pubblicati.",
-  "unit_break_warning_italy": "Le correzioni censuarie e anagrafiche dell'ISTAT hanno cambiato quest'area dell'1% o più in un anno del periodo (l'anno al 1° gennaio {years}).",
+  "unit_break_warning_italy": "Le correzioni censuarie e anagrafiche dell'ISTAT hanno cambiato quest'area dell'1% o più in un anno (nell'anno al 1° gennaio {years}).",
   "break_dots_note": "Le aree puntinate hanno un'interruzione di serie nel periodo: parte della variazione è una revisione del conteggio, non persone.",
   "legend_break": "interruzione di serie"
 }
