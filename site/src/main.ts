@@ -481,7 +481,7 @@ function start(world: SiteData): void {
   // Play: the end handle runs from the start year to the latest. A long
   // period steps faster, so a whole run takes about 15 seconds at most.
   // When the place in focus has its own years and the start is one of them
-  // (Italy before 2002 has only census years), Play steps through those, so
+  // (Italy before 1982 has only census years), Play steps through those, so
   // the place's own detail stays on screen at every step instead of
   // flickering back to the country between censuses (ADR 0037).
   byId("play").addEventListener("click", () => {

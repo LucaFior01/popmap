@@ -102,7 +102,7 @@
   "source_italy_region": "Region · ISTAT",
   "source_italy_province": "Province · ISTAT",
   "detail_missing_europe": "Europe's regions have figures from 2014 to 2025, so this period shows Europe by country.",
-  "detail_missing_italy": "Italy's regions and provinces have figures for the censuses from 1951 and for every year from 2002, so this period shows Italy as one country.",
+  "detail_missing_italy": "Italy's regions and provinces have figures for the censuses from 1951 and for every year from 1982, so this period shows Italy as one country.",
   "map_label": "Map of population change from {base} to {comparison}. Arrow keys move the map, plus and minus zoom, and the place under the crosshair is described.",
   "csv_layer": "layer",
   "about_section": "{place}",
