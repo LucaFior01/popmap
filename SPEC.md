@@ -1,6 +1,6 @@
 # Italian population change map: specification
 
-Version 1.5, 10 December 2026. Written for Claude Code. Read the whole file before writing any code.
+Version 1.6, 10 December 2026. Written for Claude Code. Read the whole file before writing any code.
 
 Changes in 1.1, after the data-source checks recorded in ADRs 0001–0005: population now comes from ISTAT bulk files, with SDMX as a cross-check (section 5.1). Sardinia's reform took effect on 1 January 2026, giving 110 provinces (section 4.2). The reference municipality list comes from SITUAS at a fixed date (section 4.1).
 
@@ -11,6 +11,8 @@ Changes in 1.3: the site has three maps, called scopes: the world by country (UN
 Changes in 1.4: the Italy scope reaches back to 1951 with the censuses of 1951–2001, on today's boundaries, dated on census day (section 5.1, ADRs 0014–0015). Section 10.1 is built from 1951; earlier censuses are left out.
 
 Changes in 1.5: the three maps are joined by zoom: zooming into Europe on the world map hands over to the Europe map, and into Italy to the Italy map (section 4.5, ADR 0026).
+
+Changes in 1.6: the contiguous cartogram stretch goal is built as a third map type, the population cartogram: area is population in the comparison year, precomputed for every year (section 8.3, ADR 0028).
 
 ## 0. How to work on this repo
 
@@ -34,7 +36,7 @@ A public, bilingual (English and Italian) interactive web map of how resident po
 
 The user drags a comparison-year slider and the map updates smoothly.
 
-Since version 1.3 the same two views also exist for the world by country and for Europe by NUTS region (section 4.5).
+Since version 1.3 the same two views also exist for the world by country and for Europe by NUTS region (section 4.5). Since version 1.6 there is a third, a contiguous population cartogram (section 8.3).
 
 The proof of concept (PoC) covers 2002 to the latest available year. The architecture must allow two later extensions: Italian census years back to 1861, and other EU countries. Neither is built now, but both shape the design (sections 4 and 10).
 
@@ -162,6 +164,7 @@ Each step is a separate module with its own tests.
    - `site/data/population.json` (tidy: unit_id, level, year, population, flags)
    - `site/data/region.topo.json`, `site/data/province.topo.json`
    - `site/data/manifest.json` (sources, file URLs, retrieval dates, sizes and SHA-256 checksums per downloaded file, release identifiers, versions, reference geography)
+7. `cartograms`: one contiguous population cartogram per level and year, `site/data/<scope>/cartogram-<level>.json`, computed from the exported files alone (section 8.3, ADR 0028).
 
 One command runs everything from a clean checkout (for example `uv run popmap build`).
 
@@ -202,7 +205,7 @@ Scheduled run: GitHub Actions, monthly. A new release is a new yearly bulk file 
 
 Write an ADR explaining why the PoC is non-contiguous: both years are free choices, so precomputing every (base, comparison) pair is expensive, and a contiguous cartogram is too slow to compute live for smooth dragging.
 
-**Stretch goal, not PoC:** a contiguous version using a diffusion-based algorithm (Gastner and Newman 2004, or the faster flow-based method of Gastner, Seguy and More 2018), precomputed in the pipeline for a limited set of year pairs.
+**Population cartogram (built in 1.6, ADR 0028).** A third map type, contiguous, in the style of Worldmapper: each unit's area is its population in the comparison year, so neighbours stay attached and the map is distorted rather than overlapping. It uses the flow-based method of Gastner, Seguy and More (2018), precomputed in the pipeline (step 7) for every year of every scope and level, so any pair of years is two precomputed maps. The base year sets the colour (the chosen measure, as on the choropleth) and dashed outlines of the base year's own cartogram. Changing the comparison year morphs the shapes. Zoom and pan work, but the hand-over between scopes (section 4.5) is off in this map type, because places are no longer at their geographic position.
 
 ### 8.4 Tooltip
 

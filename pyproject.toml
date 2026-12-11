@@ -11,6 +11,7 @@ dependencies = [
     "pyarrow>=18",
     "pyogrio>=0.13.0",
     "pyproj>=3.8.0",
+    "scipy>=1.18.1",
     "shapely>=2.2.0",
 ]
 
@@ -23,6 +24,7 @@ dev = [
     "pandas-stubs>=2.2",
     "pytest>=8.3",
     "ruff>=0.8",
+    "scipy-stubs>=1.18.1.1",
     "types-geopandas>=1.2.0.20261122",
     "types-shapely>=2.2.0.20261122",
 ]

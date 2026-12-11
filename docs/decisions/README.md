@@ -30,5 +30,6 @@ Status values: **Proposed** (written, waiting for the owner's agreement), **Acce
 | [0025](0025-colour-domain-outliers.md) | Colour domain: let a few outliers take the end colour | Proposed |
 | [0026](0026-zoom-between-scopes.md) | One zoomable map that hands over between World, Europe and Italy | Accepted |
 | [0027](0027-colour-domain-one-side-of-base.md) | Colour domain: only the comparison years on the slider's side of the base year | Accepted |
+| [0028](0028-contiguous-population-cartogram.md) | A contiguous population cartogram, precomputed per year | Accepted |
 
 All facts about external sources in these records were checked against the live sources on 3 December 2026. The raw responses were kept outside the repository; the queries are given in full so they can be re-run.

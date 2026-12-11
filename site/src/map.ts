@@ -1,20 +1,25 @@
-// Drawing the map (SPEC sections 8.2 and 8.3).
+// Drawing the map (SPEC sections 8.2 and 8.3, ADR 0028).
 //
 // Each unit's outline is projected once, when the level changes. After
 // that, moving a slider changes only two attributes per unit: its fill
 // colour and, in the cartogram, its SVG transform (a scale about its
 // centroid). The browser redraws those cheaply, which keeps dragging smooth.
 //
+// The population cartogram is different: its shapes are precomputed for
+// every year, so a change of comparison year swaps each unit's outline for
+// that year's, morphing from one to the other (see contiguous.ts).
+//
 // Zooming and panning (ADR 0026) move one group that holds every shape, so
 // they cost one attribute too. Deciding when to hand over to another map
 // is left to main.ts and zoom.ts; this module only reports the zoom.
 
-import { geoPath, type GeoProjection } from "d3-geo";
+import { geoPath, type GeoPath, type GeoProjection } from "d3-geo";
 import { select, type Selection } from "d3-selection";
 import "d3-transition"; // adds .transition() to selections
 import { zoom, zoomIdentity, type D3ZoomEvent, type ZoomBehavior } from "d3-zoom";
 import { drawingOrder, scaleTransform, type Point } from "./cartogram";
 import { NO_DATA } from "./colour";
+import { cartogramPath, yearPaths, type CartogramFile } from "./contiguous";
 import type { UnitFeature } from "./data";
 import { SCOPE_CONFIG, type Scope } from "./scope";
 import type { MapType } from "./state";
@@ -29,6 +34,12 @@ const PADDING = 12;
 // hands over to the wider map), in to forty times.
 const SCALE_EXTENT: [number, number] = [0.2, 40];
 const ZOOM_STEP = 2;
+
+/** The two years on the sliders. */
+export interface Years {
+  base: number;
+  comparison: number;
+}
 
 export interface MapCallbacks {
   onEnter: (unitId: string, event: PointerEvent | FocusEvent) => void;
@@ -68,6 +79,12 @@ export class MapCanvas {
   private centres = new Map<string, Point>();
   private level = "";
   private height = HEIGHTS.italy;
+  // Each unit's true outline, kept to restore it after the population cartogram.
+  private geographyPaths = new Map<string, string>();
+  // The current level's population cartogram, once main.ts has loaded it.
+  private cartogram: { file: CartogramFile; path: GeoPath } | null = null;
+  // Which outlines the shapes have now: true ones, or a year of the population cartogram.
+  private drawn: "geography" | "population" = "geography";
 
   constructor(
     container: HTMLElement,
@@ -155,10 +172,15 @@ export class MapCanvas {
     ]);
     const projection = projectionFor(scope, features);
     this.projection = projection;
+    this.cartogram = null; // it belongs to the previous level
+    this.drawn = "geography";
+    this.ghosts.lower();
     // A new scope opens at full size unless the caller sets a view after;
     // a new level of the same scope keeps the zoom.
     if (!sameScope) void this.setView(FULL_VIEW);
     const path = geoPath(projection);
+    this.geographyPaths = new Map(features.map((f) => [f.properties.unit_id, path(f) ?? ""]));
+    const outline = (f: UnitFeature): string => this.geographyPaths.get(f.properties.unit_id) ?? "";
     this.centres = new Map(
       features.map((f) => {
         const centre = projection([f.properties.cx, f.properties.cy]) ?? [0, 0];
@@ -170,12 +192,12 @@ export class MapCanvas {
       .selectAll<SVGPathElement, UnitFeature>("path")
       .data(features, (f) => f.properties.unit_id)
       .join("path")
-      .attr("d", (f) => path(f) ?? "");
+      .attr("d", outline);
     this.shapes
       .selectAll<SVGPathElement, UnitFeature>("path")
       .data(features, (f) => f.properties.unit_id)
       .join("path")
-      .attr("d", (f) => path(f) ?? "")
+      .attr("d", outline)
       .attr("tabindex", 0)
       .attr("transform", (f) => scaleTransform(this.centre(f.properties.unit_id), 1))
       .on("pointerenter pointermove focus", (event: PointerEvent | FocusEvent, f) =>
@@ -184,16 +206,58 @@ export class MapCanvas {
       .on("pointerleave blur", () => this.callbacks.onLeave());
   }
 
+  /**
+   * Hand over the current level's population cartogram (ADR 0028), or null
+   * while it is still loading. Call after `setLevel`; giving the same file
+   * again costs nothing.
+   */
+  setCartogram(file: CartogramFile | null): void {
+    if (file === null || file === this.cartogram?.file) return;
+    this.cartogram = { file, path: cartogramPath(file, WIDTH, this.height, PADDING) };
+  }
+
   private centre(unitId: string): Point {
     return this.centres.get(unitId) ?? [0, 0];
   }
 
-  /** Recolour and rescale every unit; `duration` 0 updates at once. `name` labels each shape. */
-  update(view: MapView, mapType: MapType, duration: number, name: (unitId: string) => string): void {
+  /**
+   * Recolour and reshape every unit; `duration` 0 updates at once. `name`
+   * labels each shape. The population cartogram needs `setCartogram` first;
+   * until then the true outlines are shown.
+   */
+  update(
+    view: MapView,
+    mapType: MapType,
+    years: Years,
+    duration: number,
+    name: (unitId: string) => string,
+  ): void {
     const byId = new Map(view.units.map((u) => [u.unitId, u]));
     const cartogram = mapType === "cartogram";
-    this.svg.classed("cartogram", cartogram);
+    const population = mapType === "population" && this.cartogram !== null;
+    this.svg.classed("cartogram", cartogram).classed("population", population);
     const paths = this.shapes.selectAll<SVGPathElement, UnitFeature>("path");
+    const ghosts = this.ghosts.selectAll<SVGPathElement, UnitFeature>("path");
+    // Morph only from one cartogram year to another: a true outline and a
+    // cartogram outline have different points, and cannot be blended.
+    const morph = population && this.drawn === "population" ? duration : 0;
+    let outlines: Map<string, string> | null = null;
+    if (population && this.cartogram !== null) {
+      const { file, path } = this.cartogram;
+      outlines = yearPaths(file, years.comparison, path);
+      const baseOutlines = yearPaths(file, years.base, path);
+      // The base year's outlines are drawn on top, dashed, so growth shows as
+      // a shape spilling over its outline (style.css).
+      this.ghosts.raise();
+      ghosts.attr("d", (f) => baseOutlines.get(f.properties.unit_id) ?? "");
+      this.drawn = "population";
+    } else if (this.drawn === "population") {
+      this.ghosts.lower();
+      const restore = (f: UnitFeature): string => this.geographyPaths.get(f.properties.unit_id) ?? "";
+      ghosts.attr("d", restore);
+      paths.interrupt("morph").attr("d", restore);
+      this.drawn = "geography";
+    }
     paths.each(function (f) {
       const unit = byId.get(f.properties.unit_id);
       this.setAttribute("aria-label", name(f.properties.unit_id));
@@ -217,5 +281,13 @@ export class MapCanvas {
         const factor = cartogram && unit !== undefined ? unit.factor : 1;
         return scaleTransform(this.centre(f.properties.unit_id), factor);
       });
+    if (outlines !== null) {
+      const next = outlines;
+      // A unit the cartogram leaves out (ADR 0028) gets an empty outline.
+      const outline = (f: UnitFeature): string => next.get(f.properties.unit_id) ?? "";
+      if (morph === 0) paths.interrupt("morph").attr("d", outline);
+      // A second, named transition, so it runs alongside the colour change.
+      else paths.transition("morph").duration(morph).attr("d", outline);
+    }
   }
 }
