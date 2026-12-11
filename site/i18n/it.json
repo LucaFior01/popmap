@@ -79,7 +79,6 @@
   "population_note": "Ogni area è disegnata in proporzione alla sua popolazione al {comparison}; i confinanti restano uniti, quindi le forme si deformano. I contorni tratteggiati mostrano la stessa mappa al {base}. I colori mostrano la variazione.",
   "population_loading": "Caricamento del cartogramma della popolazione…",
   "population_left_out": "{count} aree fuori dalla cornice della mappa non fanno parte di questo cartogramma.",
-  "headline": "Dove la popolazione arriva, e da dove se ne va",
   "dek": "Variazione media annua per paese, regione e provincia. Ingrandisci l'Europa e l'Italia per avere più dettaglio.",
   "places": "Vai a",
   "theme": "Tema",
@@ -134,5 +133,6 @@
   "story_world_dek": "Tutti i paesi, fino al 2023, l'ultimo anno che non è una proiezione",
   "fit_europe": "l'Europa",
   "story_europe": "L'Europa regione per regione",
-  "story_europe_dek": "A est calano quattro regioni su cinque; a ovest meno di una su tre"
+  "story_europe_dek": "A est calano quattro regioni su cinque; a ovest meno di una su tre",
+  "headline": "La variazione della popolazione nel mondo, nelle regioni europee e nelle province italiane"
 }

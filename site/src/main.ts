@@ -331,7 +331,7 @@ function start(world: SiteData): void {
       start: `${t(state.lang, "base_year")} ${state.base}`,
       end: `${t(state.lang, "comparison_year")} ${state.comparison}`,
     });
-    byId("period").textContent = `${state.base} → ${state.comparison}`;
+    byId("period").textContent = `${state.base}–${state.comparison}`;
     for (const button of all("[data-map]")) button.setAttribute("aria-pressed", String(button.dataset["map"] === state.map));
     for (const button of all("[data-lang]")) button.setAttribute("aria-pressed", String(button.dataset["lang"] === state.lang));
     byId<HTMLSelectElement>("metric").value = state.metric;
