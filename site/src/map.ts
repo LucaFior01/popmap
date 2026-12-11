@@ -763,13 +763,7 @@ export class MapCanvas {
       geoPath(null, outline as unknown as CanvasRenderingContext2D)(shape);
       context.fillStyle = this.fillFor(`pop|${id}`, now);
       context.fill(outline);
-      if (unit.broken && this.dots !== null) {
-        // The pattern is in screen pixels; undo the cartogram's scaling for it.
-        this.dots.setTransform(new DOMMatrix([1 / (this.ratio * k), 0, 0, 1 / (this.ratio * k), 0, 0]));
-        context.fillStyle = this.dots;
-        context.fill(outline);
-        this.dots.setTransform(new DOMMatrix([1 / this.ratio, 0, 0, 1 / this.ratio, 0, 0]));
-      }
+      // No dots here: on small shapes they read as noise; the card names the break (ADR 0035).
       context.strokeStyle = palette.borderFine;
       context.lineWidth = 0.6 / k;
       context.stroke(outline);

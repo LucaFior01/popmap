@@ -283,7 +283,10 @@ function start(world: SiteData): void {
     }
     // Regions without figures are left out and show their country; only countries are hatched.
     if (unitsOnScreen().some((u) => !u.hasData && u.layer.spec.tier === 0)) lines.push(t(lang, "no_data_note"));
-    if (unitsOnScreen().some((u) => u.broken)) lines.push(t(lang, "break_dots_note"));
+    // Dots on the map only; the cartogram's shapes are too small for them, so the card says it (ADR 0035).
+    if (unitsOnScreen().some((u) => u.broken)) {
+      lines.push(t(lang, content?.population ? "break_card_note" : "break_dots_note"));
+    }
     // Only Italy reports its corrections; say so wherever the option is on and Italy is in the period.
     const italy = scopes.get("italy");
     if (state.corrections && italy !== undefined && coversPeriod(italy.table.years, base, comparison)) {
@@ -434,7 +437,7 @@ function start(world: SiteData): void {
       relative: state.relative,
       lang,
       beyond: { low: values.some((u) => u.value < low), high: values.some((u) => u.value > high) },
-      breaks: unitsOnScreen().some((u) => u.broken),
+      breaks: !content.population && unitsOnScreen().some((u) => u.broken),
     });
     showNotes();
     showCard();
