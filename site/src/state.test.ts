@@ -7,7 +7,7 @@ const DEFAULTS = defaultState(YEARS, "en");
 describe("URL state", () => {
   const states: AppState[] = [
     DEFAULTS,
-    { base: 2010, comparison: 2003, map: "cartogram", metric: "percent", relative: true, scale: "classed",
+    { base: 2010, comparison: 2003, map: "choropleth", metric: "percent", relative: true, scale: "classed",
       lang: "it", focus: "italy", view: { lon: 12.5, lat: 42, zoom: 12.25 } },
     { base: 1951, comparison: 2026, map: "population", metric: "index", relative: false,
       scale: "continuous", lang: "en", focus: "europe", view: null },
@@ -15,6 +15,10 @@ describe("URL state", () => {
 
   it.each(states)("round-trips %o", (state) => {
     expect(decodeState(encodeState(state), YEARS, DEFAULTS)).toEqual(state);
+  });
+
+  it("opens a link to the removed change cartogram as the population cartogram (ADR 0032)", () => {
+    expect(decodeState("map=cartogram", YEARS, DEFAULTS).map).toBe("population");
   });
 
   it("falls back to the defaults for missing or invalid values", () => {

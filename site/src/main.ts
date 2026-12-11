@@ -199,14 +199,14 @@ function start(world: SiteData): void {
       const layer = layers.get(`${state.focus}:${POPULATION_LEVEL[state.focus]}`);
       if (file !== null && layer !== undefined && exists(layer.spec)) {
         const units = unitViews(layer, state, () => false, worldLayer);
-        return { layers: [], scale, cartogram: false, population: { file, base: state.base, comparison: state.comparison, units } };
+        return { layers: [], scale, population: { file, base: state.base, comparison: state.comparison, units } };
       }
     }
     const shown: LayerContent[] = LAYERS.filter(exists).map((spec) => {
       const layer = layers.get(spec.id) as LayerData;
       return { spec, units: unitViews(layer, state, exists, worldLayer) };
     });
-    return { layers: shown, scale, cartogram: state.map === "cartogram", population: null };
+    return { layers: shown, scale, population: null };
   }
 
   /** Units on screen now: of the layers more than half faded in, or of the population cartogram. */
@@ -253,7 +253,6 @@ function start(world: SiteData): void {
     }
     // Regions without figures are left out and show their country; only countries are hatched.
     if (unitsOnScreen().some((u) => !u.hasData && u.layer.spec.tier === 0)) lines.push(t(lang, "no_data_note"));
-    if (state.map === "cartogram") lines.push(t(lang, "cartogram_note"));
     if (population) {
       const file = cartograms.get(state.focus);
       const label = (year: number) => dateLabel(lang, year);
