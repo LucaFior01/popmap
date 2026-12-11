@@ -169,8 +169,25 @@ def harmonise_adapter(adapter: GeographyAdapter) -> pd.DataFrame:
 
 
 def harmonise(adapter: GeographyAdapter, interim_dir: Path) -> pd.DataFrame:
-    """Run the step and write its table to `interim_dir`."""
+    """Run the step and write its table to `interim_dir`.
+
+    For an adapter that reports census and registry corrections (ISTAT,
+    ADR 0036), they are harmonised too and written beside the table, and
+    figures that follow large corrections are flagged as breaks.
+    """
+    # Imported here: corrections.py builds on this module's functions.
+    from popmap.corrections import (
+        CORRECTIONS_TABLE,
+        harmonise_corrections,
+        mark_correction_breaks,
+    )
+
     table = harmonise_adapter(adapter)
+    corrections = harmonise_corrections(adapter)
+    if corrections is not None:
+        table = mark_correction_breaks(table, corrections)
     interim_dir.mkdir(parents=True, exist_ok=True)
     table.to_parquet(interim_dir / HARMONISED_TABLE, index=False)
+    if corrections is not None:
+        corrections.to_parquet(interim_dir / CORRECTIONS_TABLE, index=False)
     return table

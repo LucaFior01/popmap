@@ -36,6 +36,9 @@ Status values: **Proposed** (written, waiting for the owner's agreement), **Acce
 | [0031](0031-visual-design-themes-embedding.md) | Visual design: full-bleed map, type pairing, light/dark/system themes, embed mode | Accepted |
 | [0032](0032-remove-change-cartogram.md) | Remove the non-contiguous change cartogram | Accepted |
 | [0033](0033-cartogram-opens-on-world.md) | The population cartogram opens on the world, and falls back to a wider place | Accepted |
+| [0034](0034-honest-concepts-and-notes.md) | Say what each source counts: the UN's figures are not resident population, and the 2019 note | Accepted |
+| [0035](0035-mark-series-breaks-on-the-map.md) | Mark series breaks on the map with dots, and treat ISTAT's large census corrections as breaks | Accepted |
+| [0036](0036-leave-out-census-corrections.md) | Italy: an option to leave ISTAT's census and registry corrections out of the change | Accepted |
 | [0037](0037-period-timeline-and-stories.md) | One period timeline, and stories that jump to a period and place | Accepted |
 | [0038](0038-square-root-colour-ramp.md) | Colour: a square-root ramp on each side of the scale | Accepted |
 
