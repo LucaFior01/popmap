@@ -22,6 +22,8 @@ Option 2, which the owner chose, plus a safety net from option 1:
 - Clicking "Population" always opens the world's cartogram, whole.
 - If the place picked with the buttons has no figures for both years (Europe before 2014, Italy before 1951), the cartogram shows the nearest wider place that has (Italy, then Europe, then the world), the place buttons mark the place actually shown, and a note says so.
 
+Amended on 11 December 2026, at the owner's choice: in the cartogram view, the Europe and Italy buttons are greyed out while that place has no figures for both chosen years, instead of being clickable and falling back to the world. The fallback stays for links that name such a place.
+
 ## Consequences
 
 - A click on "Population" always shows a cartogram.
