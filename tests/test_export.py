@@ -154,17 +154,17 @@ def test_export_refuses_data_that_failed_validation(interim, tmp_path):  # noqa:
 def test_export_end_to_end(interim, tmp_path):  # noqa: F811
     adapter = make_adapter(interim)
     harmonise(adapter, interim)
-    validate(eurostat_client(3000), tmp_path / "raw", interim)
+    validate(eurostat_client(3000), tmp_path / "raw", interim, adapter=adapter)
     out = tmp_path / "site"
     manifest = export(adapter, interim, out, now=lambda: "2026-12-04T00:00:00Z")
 
     population = json.loads((out / "population.json").read_text(encoding="utf-8"))
     assert population["levels"] == ["region", "province"]
     assert {unit["level"] for unit in population["units"]} == {"region", "province"}
-    assert [b["before"] for b in population["breaks"]] == [2001, 2018]
-    census_years = [1951, 1961, 1971, 1981, 1991, 2001]
+    assert [b["before"] for b in population["breaks"]] == [1981, 1991, 2018]
+    census_years = [1951, 1961, 1971, 1981]
     years = [o["year"] for o in population["observations"]]
-    assert years == [*census_years, 2018, 2019, 2021]
+    assert years == [*census_years, *range(1982, 2002), 2018, 2019, 2021]
     assert population["observations"][0]["ref_date"] == "1951-11-04"
     assert population["observations"][0]["series"] == "census"
     assert population["observations"][-1]["flags"] == ["estimate"]

@@ -1,0 +1,26 @@
+{
+  "periods": [
+    {
+      "period": "1982-1991",
+      "page": "https://demo.istat.it/tavole/?t=ricostruzione82",
+      "list_date": "1991-10-20",
+      "download": {
+        "url": "https://demo.istat.it/data/ricostruzione8291/RICOSTRUZIONE_1982_1991_TUTTO.zip",
+        "retrieved_at": "2026-12-11T19:37:08+00:00",
+        "size_bytes": 26858688,
+        "sha256": "fb18232d3bfacf24060da18550c4147d37589f960215aeb593ce1c705cec3b7e"
+      }
+    },
+    {
+      "period": "1992-2001",
+      "dataflow": "164_305_DF_DCIS_RICPOPRES2001_23",
+      "list_date": "2001-10-14",
+      "download": {
+        "url": "https://esploradati.istat.it/SDMXWS/rest/data/164_305_DF_DCIS_RICPOPRES2001_23/A..JAN.TOTAL.9",
+        "retrieved_at": "2026-12-11T19:37:08+00:00",
+        "size_bytes": 10405475,
+        "sha256": "835b11c8e7e1cd2a681b2e675eb373773eef958de89e53a55ff58a595915a913"
+      }
+    }
+  ]
+}
