@@ -147,6 +147,8 @@ body { margin: 0; background: #f4f0e8; }
 }
 .places button:hover { color: var(--ink); }
 .places button[aria-current="true"] { color: var(--ink); border-bottom-color: var(--accent); }
+.places button:disabled { opacity: 0.4; cursor: not-allowed; }
+.places button:disabled:hover { color: inherit; }
 .places-sep { font-size: 13px; }
 .notes { margin-top: 10px; max-width: 420px; }
 .notes p { margin: 0 0 4px; font-size: 12.5px; line-height: 1.45; color: var(--warning); text-wrap: pretty; }
