@@ -2,6 +2,7 @@
 
 import numpy as np
 import pytest
+import shapely
 
 from popmap.cartogram import build
 from popmap.cartogram.flow import Diffusion, flow
@@ -113,3 +114,34 @@ def test_a_small_map_reaches_its_target_areas():
     west, east = (shape.area for shape in build.shapes_of(level, arcs))
     assert west / east == pytest.approx(3.0, rel=0.1)
     assert float(np.max(errors)) < 0.1
+
+
+def test_a_unit_smaller_than_a_cell_keeps_its_people_on_the_grid():
+    # A square a third of a cell wide, lying between cell centres: under the
+    # old centre rule it put nobody on the grid and could not grow (ADR 0041).
+    tiny = shapely.box(1.05, 1.05, 1.38, 1.38)
+    density, mean = 900.0, 1.0
+    grid = build.rasterise([tiny], np.array([density]), mean, (4, 4))
+    share = tiny.area
+    assert grid.sum() == pytest.approx(density * share + mean * (16 - share))
+    assert grid[1, 1] == pytest.approx(density * share + mean * (1 - share))
+
+
+def test_a_unit_on_whole_cells_fills_them_at_its_density():
+    square = shapely.box(1.0, 1.0, 3.0, 2.0)
+    grid = build.rasterise([square], np.array([5.0]), 1.0, (3, 4))
+    expected = np.ones((3, 4))
+    expected[1, 1:3] = 5.0
+    np.testing.assert_allclose(grid, expected)
+
+
+def test_a_gap_in_a_series_takes_the_line_between_its_neighbours():
+    years = [2014, 2015, 2016, 2017]
+    assert build.fill_gaps(years, [100.0, None, 120.0, None]) == [100.0, 110.0, 120.0, 120.0]
+    assert build.fill_gaps(years, [None, 50.0, 50.0, 60.0]) == [50.0, 50.0, 50.0, 60.0]
+
+
+def test_a_series_with_no_figures_or_no_gaps_is_left_alone():
+    years = [2014, 2015]
+    assert build.fill_gaps(years, [None, None]) == [None, None]
+    assert build.fill_gaps(years, [1.0, 2.0]) == [1.0, 2.0]

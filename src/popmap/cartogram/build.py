@@ -157,11 +157,28 @@ def prepare_level(
     years = [o["year"] for o in population["observations"]]
     by_id = {u["id"]: u["values"] for u in population["units"]}
     unit_ids = [g["properties"]["unit_id"] for g in geometries]
-    populations = {
-        year: [by_id.get(unit_id, [None] * len(years))[i] for unit_id in unit_ids]
-        for i, year in enumerate(years)
-    }
+    series = [fill_gaps(years, by_id.get(unit_id, [None] * len(years))) for unit_id in unit_ids]
+    populations = {year: [values[i] for values in series] for i, year in enumerate(years)}
     return Level(unit_ids, geometries, arcs, (ny, nx), populations, left_out)
+
+
+def fill_gaps(years: list[int], values: list[float | None]) -> list[float | None]:
+    """A unit's populations with missing years filled in, for its size on the cartogram only.
+
+    A year with no figure would give the unit the mean density, so it would
+    jump to its true size for that year and back again (Norway in 2021,
+    Albania in 2024). Instead the gap takes the straight line between the
+    nearest years with figures, and a gap at either end the nearest figure.
+    Only the shape uses this; the colour and the card still say "no data"
+    (ADR 0041). A unit with no figure in any year is left as it is.
+    """
+    known = [(year, value) for year, value in zip(years, values, strict=True) if value is not None]
+    if not known or len(known) == len(years):
+        return list(values)
+    filled: list[float | None] = list(
+        np.interp(years, [year for year, _ in known], [value for _, value in known])
+    )
+    return filled
 
 
 def shapes_of(level: Level, arcs: list[Arc]) -> list[shapely.Geometry]:
@@ -193,15 +210,55 @@ def rasterise(
     mean: float,
     shape: tuple[int, int],
 ) -> Grid:
-    """The density grid: each cell takes the density of the unit its centre lies in."""
+    """The density grid: each cell takes the people that fall in it, by area share.
+
+    A unit puts its density times the share of the cell it covers into each
+    cell it touches, and the sea fills the rest of the cell at the mean
+    density. So every unit puts all its people on the grid, however small it
+    is. Taking the density of the unit under each cell's centre instead
+    loses units smaller than a cell: such a unit grows only in the years
+    when it happens to cover a centre, and pulses when the years are played
+    (ADR 0041).
+    """
     ny, nx = shape
-    xs, ys = np.meshgrid(np.arange(nx) + 0.5, np.arange(ny) + 0.5)
-    centres = shapely.points(xs.ravel(), ys.ravel())
-    tree = shapely.STRtree(shapes)
-    centre_index, shape_index = tree.query(centres, predicate="within")
-    grid = np.full(nx * ny, mean)
-    grid[centre_index] = densities[shape_index]
-    return grid.reshape(ny, nx)
+    people = np.zeros((ny, nx))
+    covered = np.zeros((ny, nx))
+    for unit, density in zip(shapes, densities, strict=True):
+        if shapely.is_empty(unit):
+            continue
+        columns, rows, shares = cell_shares(unit, nx, ny)
+        np.add.at(people, (rows, columns), density * shares)
+        np.add.at(covered, (rows, columns), shares)
+    # Rounding, or two units that overlap after a repair, can cover a cell
+    # slightly more than once; the sea never goes negative.
+    grid: Grid = people + mean * np.clip(1.0 - covered, 0.0, None)
+    return grid
+
+
+def cell_shares(
+    unit: shapely.Geometry, nx: int, ny: int
+) -> tuple[NDArray[np.intp], NDArray[np.intp], NDArray[np.float64]]:
+    """The cells a unit touches (column, row) and the share of each it covers.
+
+    Cells wholly inside the unit cover 1 without computing an intersection;
+    only the cells along its border are cut exactly, which keeps this fast.
+    """
+    x0, y0, x1, y1 = shapely.bounds(unit)
+    first_column, first_row = max(int(np.floor(x0)), 0), max(int(np.floor(y0)), 0)
+    end_column, end_row = min(int(np.ceil(x1)), nx), min(int(np.ceil(y1)), ny)
+    column_grid, row_grid = np.meshgrid(
+        np.arange(first_column, end_column), np.arange(first_row, end_row)
+    )
+    columns, rows = column_grid.ravel(), row_grid.ravel()
+    cells = shapely.box(columns, rows, columns + 1, rows + 1)
+    shapely.prepare(unit)
+    inside = shapely.contains_properly(unit, cells)
+    shares = inside.astype(np.float64)
+    border = ~inside & shapely.intersects(unit, cells)
+    if border.any():
+        shares[border] = shapely.area(shapely.intersection(unit, cells[border]))
+    touched = shares > 0
+    return columns[touched], rows[touched], shares[touched]
 
 
 def area_errors(
