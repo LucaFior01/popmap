@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { PopulationTable, type PopulationFile, type UnitFeature } from "./data";
 import { LAYERS, type LayerSpec } from "./layers";
 import { defaultState } from "./state";
-import { colourScaleFor, drawnFeatures, hasBreak, layerExists, periodPopulations, unitViews, yearsForScale, yearsOnSide, type LayerData } from "./view";
+import { EU27, colourScaleFor, referenceIndex, relativeReference, drawnFeatures, hasBreak, layerExists, periodPopulations, unitViews, yearsForScale, yearsOnSide, type LayerData } from "./view";
 
 function layer(
   id: string,
@@ -109,7 +109,7 @@ describe("Italy in the Europe layers", () => {
   it("measures a unit relative to the world when asked", () => {
     const world = layer("world:country", [2014, 2026], { A: [100, 110], B: [100, 90] });
     const state = { ...defaultState([2014, 2026], "en"), comparison: 2026, metric: "index" as const, relative: true };
-    const units = unitViews(world, state, () => true, world);
+    const units = unitViews(world, state, () => true, relativeReference([world], state));
     // The world as a whole did not change, so relative equals plain.
     expect(units.map((u) => Math.round(u.value))).toEqual([110, 90]);
   });
@@ -162,13 +162,13 @@ describe("population density (ADR 0039)", () => {
   const state = { ...defaultState(years, "en"), base: 2000, comparison: 2020, metric: "density" as const, relative: true };
 
   it("is the comparison year's population over the area, whatever the base year", () => {
-    const views = unitViews(world, state, () => true, world);
+    const views = unitViews(world, state, () => true, relativeReference([world], state));
     expect(views.find((u) => u.unitId === "A")?.value).toBe(100);
     expect(views.find((u) => u.unitId === "B")?.value).toBe(1);
   });
 
   it("has no data without an area, and never shows series breaks", () => {
-    const c = unitViews(world, state, () => true, world).find((u) => u.unitId === "C");
+    const c = unitViews(world, state, () => true, relativeReference([world], state)).find((u) => u.unitId === "C");
     expect(c?.hasData).toBe(false);
     expect(c?.broken).toBe(false);
   });
@@ -177,5 +177,35 @@ describe("population density (ADR 0039)", () => {
     const scale = colourScaleFor([world], state, "light");
     expect(scale.log).toBe(true);
     expect(scale.domain[0]).toBeGreaterThan(0);
+  });
+});
+
+describe("what 'relative to' compares with (ADR 0040)", () => {
+  const years = [2014, 2024];
+  const world = layer("world:country", years, { W1: [100, 150], W2: [100, 50] });
+  const europe = layer("europe:nuts2", years, { de: [100, 110], tr: [100, 200] }, { de: "DE21", tr: "TR10" });
+  const italy = layer("italy:region", years, { r1: [100, 90], r2: [300, 290] });
+  const layers = [world, europe, italy];
+  const base = { ...defaultState(years, "en"), base: 2014, comparison: 2024, metric: "index" as const, relative: true };
+
+  it("is Italy when Italy is in focus", () => {
+    const reference = relativeReference(layers, { ...base, focus: "italy" });
+    expect(reference?.name).toBe("italy");
+    expect(referenceIndex(reference, base)).toBeCloseTo(95);
+    // A region that fell 10% while Italy fell 5% is below Italy.
+    const r1 = unitViews(italy, { ...base, focus: "italy" }, () => true, reference).find((u) => u.unitId === "r1");
+    expect(r1?.value).toBeCloseTo((90 / 95) * 100);
+  });
+
+  it("is the EU's members when Europe is in focus, leaving out candidates like Turkey", () => {
+    expect(EU27.has("TR")).toBe(false);
+    const reference = relativeReference(layers, { ...base, focus: "europe" });
+    expect(reference?.name).toBe("eu");
+    expect(referenceIndex(reference, base)).toBeCloseTo(110);
+  });
+
+  it("is the world otherwise, or when the focus has no figures for the period", () => {
+    expect(relativeReference(layers, { ...base, focus: "world" })?.name).toBe("world");
+    expect(relativeReference(layers, { ...base, focus: "italy", base: 1990 })?.name).toBe("world");
   });
 });
