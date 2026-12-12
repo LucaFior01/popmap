@@ -9,7 +9,7 @@
 import { t } from "./i18n";
 import { annualisedRate, density, index, metricValue, percentChange, relativeIndex } from "./metrics";
 import type { AppState } from "./state";
-import type { UnitView } from "./view";
+import type { ReferenceName, UnitView } from "./view";
 
 function quote(value: string): string {
   return /[",\n]/.test(value) ? `"${value.replaceAll('"', '""')}"` : value;
@@ -20,7 +20,8 @@ export function tableCsv(
   units: UnitView[],
   state: AppState,
   name: (unit: UnitView) => string,
-  worldIndex: number,
+  reference: ReferenceName,
+  referenceIndex: number,
 ): string {
   const { base: b, comparison: c } = state;
   const header = [
@@ -33,7 +34,7 @@ export function tableCsv(
     "percent_change",
     "index",
     "annualised_rate",
-    "index_relative_to_world",
+    `index_relative_to_${reference}`,
     "statistical_adjustments",
     "area_km2",
     `density_${c}`,
@@ -57,7 +58,7 @@ export function tableCsv(
       percentChange(u.pBase, u.pComparison).toFixed(4),
       index(u.pBase, u.pComparison).toFixed(4),
       Number.isFinite(rate) ? rate.toFixed(6) : "",
-      relativeIndex(index(u.pBase, u.pComparison), worldIndex).toFixed(4),
+      relativeIndex(index(u.pBase, u.pComparison), referenceIndex).toFixed(4),
       String(u.layer.table.correctionsBetween(u.unitId, b, c)),
       ...areaCells,
     ].join(",");

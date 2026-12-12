@@ -62,21 +62,22 @@ export function drawnFeatures(
 /**
  * The index of some units taken together: the sum of their populations in
  * the comparison year over the sum in the base year, counting only units
- * with a figure in both years (ADR 0024). For "relative to", this is taken
- * over the world's countries, the one layer that covers everything.
+ * with a figure in both years (ADR 0024). With `excludeCorrections`, ISTAT's
+ * corrections are left out of the sums as they are from each unit (ADR 0036).
  */
 export function totalIndex(
   table: PopulationTable,
-  features: UnitFeature[],
+  features: readonly UnitFeature[],
   base: number,
   comparison: number,
+  excludeCorrections = false,
 ): number {
   let sumBase = 0;
   let sumComparison = 0;
   for (const f of features) {
-    const pBase = table.get(f.properties.unit_id, base);
-    const pComparison = table.get(f.properties.unit_id, comparison);
-    if (pBase === undefined || pComparison === undefined) continue;
+    const pair = periodPopulations(table, f.properties.unit_id, base, comparison, excludeCorrections);
+    if (pair === undefined) continue;
+    const [pBase, pComparison] = pair;
     sumBase += pBase;
     sumComparison += pComparison;
   }
@@ -168,10 +169,48 @@ function valueOf(
   return metricValue(state.metric, pair[0], pair[1], table.time(state.base), table.time(comparison), relativeTo);
 }
 
-/** "Relative to the world": the world's index for a comparison year, or undefined when not relative. */
-function relativeTo(world: LayerData | undefined, state: AppState, comparison: number): number | undefined {
-  if (!state.relative || state.metric === "density" || world === undefined) return undefined;
-  return totalIndex(world.table, world.features, state.base, comparison);
+/** The EU's 27 members, by NUTS country code: the reference when Europe is in focus (ADR 0040). */
+export const EU27 = new Set(
+  "AT BE BG CY CZ DE DK EE EL ES FI FR HR HU IE IT LT LU LV MT NL PL PT RO SE SI SK".split(" "),
+);
+
+export type ReferenceName = "world" | "eu" | "italy";
+
+/** What "relative to" compares with: a name for the labels, and the units whose total is the yardstick. */
+export interface Reference {
+  name: ReferenceName;
+  layer: LayerData;
+  features: UnitFeature[];
+}
+
+/**
+ * The reference for "relative to" (ADR 0040): Italy when Italy is in focus,
+ * the EU when Europe is, the world otherwise. A reference whose source does
+ * not cover both years falls back to the world, as the map does.
+ */
+export function relativeReference(layers: readonly LayerData[], state: AppState): Reference | undefined {
+  const find = (id: string) => layers.find((l) => l.spec.id === id);
+  const usable = (layer: LayerData | undefined): layer is LayerData => layerExists(layer, state.base, state.comparison);
+  const italy = find("italy:region");
+  if (state.focus === "italy" && usable(italy)) return { name: "italy", layer: italy, features: italy.features };
+  const europe = find("europe:nuts2");
+  if (state.focus === "europe" && usable(europe)) {
+    return { name: "eu", layer: europe, features: europe.features.filter((f) => EU27.has(f.properties.code.slice(0, 2))) };
+  }
+  const world = find("world:country");
+  return world === undefined ? undefined : { name: "world", layer: world, features: world.features };
+}
+
+/** The reference's own index for a period, NaN without one. */
+export function referenceIndex(reference: Reference | undefined, state: AppState, comparison = state.comparison): number {
+  if (reference === undefined) return Number.NaN;
+  return totalIndex(reference.layer.table, reference.features, state.base, comparison, state.corrections);
+}
+
+/** The reference's index for a comparison year, or undefined when the map is not relative. */
+function relativeTo(reference: Reference | undefined, state: AppState, comparison: number): number | undefined {
+  if (!state.relative || state.metric === "density" || reference === undefined) return undefined;
+  return referenceIndex(reference, state, comparison);
 }
 
 /**
@@ -185,7 +224,7 @@ function relativeTo(world: LayerData | undefined, state: AppState, comparison: n
 export function colourScaleFor(layers: readonly LayerData[], state: AppState, theme: Theme): ColourScale {
   const exists = (spec: LayerSpec) =>
     layerExists(layers.find((l) => l.spec.id === spec.id), neededFrom(state), state.comparison);
-  const world = layers.find((l) => l.spec.scope === "world");
+  const reference = relativeReference(layers, state);
   const values: number[] = [];
   for (const layer of layers) {
     if (!exists(layer.spec)) continue;
@@ -193,7 +232,7 @@ export function colourScaleFor(layers: readonly LayerData[], state: AppState, th
       inFit(state.fit, layer.spec.scope, f.properties.code, f.properties.parent),
     );
     for (const year of yearsForScale(layer.table.years, state.base, state.comparison, state.metric)) {
-      const total = relativeTo(world, state, year);
+      const total = relativeTo(reference, state, year);
       for (const f of features) values.push(valueOf(layer, state, f, year, total));
     }
   }
@@ -207,9 +246,9 @@ export function unitViews(
   layer: LayerData,
   state: AppState,
   exists: (spec: LayerSpec) => boolean,
-  world: LayerData | undefined,
+  reference: Reference | undefined,
 ): UnitView[] {
-  const total = relativeTo(world, state, state.comparison);
+  const total = relativeTo(reference, state, state.comparison);
   return drawnFeatures(layer, exists).map((feature) => {
     const unitId = feature.properties.unit_id;
     const pBase = layer.table.get(unitId, state.base);
