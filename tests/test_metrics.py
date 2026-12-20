@@ -1,4 +1,4 @@
-"""Metric properties (SPEC section 9) and the cases shared with the front end."""
+"""Metric properties and the cases shared with the front end."""
 
 import json
 import math

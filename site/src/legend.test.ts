@@ -8,7 +8,7 @@ describe("the legend's axis", () => {
     expect(barPosition([-1, 0, 3], 9)).toBe(100);
   });
 
-  it("places values by their logarithm on the density scale (ADR 0039)", () => {
+  it("places values by their logarithm on the density scale", () => {
     expect(barPosition([1, 100, 10_000], 100, true)).toBeCloseTo(50);
     expect(barPosition([1, 100, 10_000], 10, true)).toBeCloseTo(25);
     expect(barPosition([1, 100, 10_000], 0, true)).toBe(0);

@@ -1,4 +1,4 @@
-"""Reading and writing the shared-border (TopoJSON) form of a map level (ADR 0028).
+"""Reading and writing the shared-border (TopoJSON) form of a map level.
 
 A TopoJSON file stores every border once, as an "arc" (a line of points),
 and each unit lists the arcs around it. Two neighbours share the arc between

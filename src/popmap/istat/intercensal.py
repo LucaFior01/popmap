@@ -1,4 +1,4 @@
-"""Yearly population 1982-2001 from ISTAT's intercensal reconstructions (ADR 0016).
+"""Yearly population 1982-2001 from ISTAT's intercensal reconstructions.
 
 Between two censuses ISTAT rebuilds the population of every municipality on
 1 January of each year, so that the yearly figures lead from one census
@@ -29,7 +29,7 @@ dated list, so it is the one used.
 
 The figures cannot change, and both sources are slow or large, so they are
 downloaded once by `popmap fetch-intercensal` and kept in the repository as
-two small CSV tables, like the census table (ADR 0014).
+two small CSV tables, like the census table.
 """
 
 import csv
@@ -49,7 +49,7 @@ SDMX_DATA_URL = "https://esploradati.istat.it/SDMXWS/rest/data"
 SDMX_CSV = "application/vnd.sdmx.data+csv;version=1.0.0"
 FLOW_1992_2001 = "164_305_DF_DCIS_RICPOPRES2001_23"
 # FREQ.REF_AREA.DATA_TYPE.AGE.SEX: every area, population on 1 January, all
-# ages, both sexes. No startPeriod/endPeriod: requests with them can hang (ADR 0014).
+# ages, both sexes. No startPeriod/endPeriod: requests with them can hang.
 KEY_1992_2001 = "A..JAN.TOTAL.9"
 COUNTRY_AREA = "IT"
 
@@ -93,9 +93,9 @@ FIRST_YEAR = PERIOD_1982_1991.years[0]
 # Municipalities on the 1991 census list that the 1982-1991 reconstruction
 # does not have, with their names today: they were created between the 1981
 # and 1991 censuses, and the file counts their people in the municipalities
-# they came from. They get 0, as Mappano does before 2017 (ADR 0005), so
+# they came from. They get 0, as Mappano does before 2017, so
 # their province still has a total. That their people land in the right
-# province is checked by the validation step's census join (ADR 0016).
+# province is checked by the validation step's census join.
 NOT_RECONSTRUCTED = {
     "058119": "San Cesareo",
     "063092": "Massa di Somma",
@@ -118,7 +118,7 @@ SOURCE_FILE = "istat_intercensal_source.json"
 
 
 class IntercensalFormatError(ValueError):
-    """A reconstruction file or response does not look as ADR 0016 describes it."""
+    """A reconstruction file or response does not look as expected."""
 
 
 def url_1992_2001() -> str:
@@ -291,7 +291,7 @@ def fetch_intercensal(
     """Download both reconstructions, check them and write them to `folder`.
 
     Three requests: the demo.istat.it page that links the 1982-1991 file
-    (the address is read from the page, ADR 0002), the file itself (27 MB),
+    (the address is read from the page), the file itself (27 MB),
     and one SDMX request for 1992-2001 (about 10 MB, 26 seconds on
     11 December 2026). Nothing is written unless all three succeed.
     """

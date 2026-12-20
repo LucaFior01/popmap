@@ -32,7 +32,7 @@ function layer(
   return { spec, table: new PopulationTable(file), features, ...(areas ? { areas } : {}) };
 }
 
-describe("years the colour scale is fitted to (ADR 0027)", () => {
+describe("years the colour scale is fitted to", () => {
   const years = [1951, 1961, 2002, 2014, 2026];
 
   it("takes the base year and the years after it when comparing forwards", () => {
@@ -45,7 +45,7 @@ describe("years the colour scale is fitted to (ADR 0027)", () => {
   });
 });
 
-describe("years the growth rate's colour scale is fitted to (ADR 0030)", () => {
+describe("years the growth rate's colour scale is fitted to", () => {
   const years = Array.from({ length: 12 }, (_, i) => 2014 + i);
 
   it("leaves out periods under five years, whose rates are extreme", () => {
@@ -58,7 +58,7 @@ describe("years the growth rate's colour scale is fitted to (ADR 0030)", () => {
   });
 });
 
-describe("one colour scale for every layer (ADR 0030)", () => {
+describe("one colour scale for every layer", () => {
   const world = layer("world:country", [1951, 2014, 2026], { IT: [100, 120, 121], NE: [100, 300, 400] });
   const provinces = layer("italy:province", [1951, 2014, 2026], { a: [10, 12, 11], b: [10, 11, 12] });
   const state = { ...defaultState([1951, 2014, 2026], "en"), base: 2014, comparison: 2026, metric: "percent" as const };
@@ -89,7 +89,7 @@ describe("one colour scale for every layer (ADR 0030)", () => {
   });
 });
 
-describe("colours fitted to a story's region (ADR 0037)", () => {
+describe("colours fitted to a story's region", () => {
   it("counts only the region's units", () => {
     const world = layer("world:country", [2014, 2026], { a: [100, 110], b: [100, 400] }, { a: "NGA", b: "QAT" });
     const state = { ...defaultState([2014, 2026], "en"), comparison: 2026, metric: "percent" as const };
@@ -115,7 +115,7 @@ describe("Italy in the Europe layers", () => {
   });
 });
 
-describe("leaving ISTAT's census and registry corrections out (ADR 0036)", () => {
+describe("leaving ISTAT's census and registry corrections out", () => {
   // 1,000 people in 2019, 1,040 in 2021, of which +30 were corrections in 2020 and +5 in 2021.
   const file: PopulationFile = {
     format: 2,
@@ -156,7 +156,7 @@ describe("leaving ISTAT's census and registry corrections out (ADR 0036)", () =>
   });
 });
 
-describe("population density (ADR 0039)", () => {
+describe("population density", () => {
   const years = [2000, 2020];
   const world = layer("world:country", years, { A: [100, 200], B: [10, 10], C: [5, 5] }, undefined, { A: 2, B: 10 });
   const state = { ...defaultState(years, "en"), base: 2000, comparison: 2020, metric: "density" as const, relative: true };
@@ -180,7 +180,7 @@ describe("population density (ADR 0039)", () => {
   });
 });
 
-describe("what 'relative to' compares with (ADR 0040)", () => {
+describe("what 'relative to' compares with", () => {
   const years = [2014, 2024];
   const world = layer("world:country", years, { W1: [100, 150], W2: [100, 50] });
   const europe = layer("europe:nuts2", years, { de: [100, 110], tr: [100, 200] }, { de: "DE21", tr: "TR10" });

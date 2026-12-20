@@ -5,7 +5,7 @@
 // view back through `viewChanged`.
 //
 // The world is loaded and drawn first; Europe and Italy follow in the
-// background and fade in as layers once they arrive (ADR 0029).
+// background and fade in as layers once they arrive.
 
 import { aboutContent, referenceLabel } from "./about";
 import { cardContent } from "./card";
@@ -56,7 +56,7 @@ function browserLanguage(): Language {
   return navigator.language.toLowerCase().startsWith("it") ? "it" : "en";
 }
 
-/** The canvas's colours, from the CSS custom properties of the map's element (ADR 0031). */
+/** The canvas's colours, from the CSS custom properties of the map's element. */
 function readPalette(root: HTMLElement): Palette {
   const style = getComputedStyle(root);
   const css = (name: string) => style.getPropertyValue(name).trim();
@@ -146,7 +146,7 @@ function start(world: SiteData): void {
         showCard();
       },
       // A click pins the card of what was clicked, so it stays while Play
-      // runs; a click on the same place or on the sea unpins it (ADR 0037).
+      // runs; a click on the same place or on the sea unpins it.
       onSelect: (unit) => {
         const key = unit === null ? null : `${unit.layer.spec.id}|${unit.unitId}`;
         pin(key === pinned ? null : key);
@@ -177,7 +177,7 @@ function start(world: SiteData): void {
   // ---- Rendering ----
 
   const nameOf = (unit: UnitView): string => unitName(state.lang, unit.layer.spec.level, unit.feature.properties);
-  /** What "relative to" compares with: Italy or the EU when in focus, else the world (ADR 0040). */
+  /** What "relative to" compares with: Italy or the EU when in focus, else the world. */
   const reference = () => relativeReference([...layers.values()], state);
   let drawnReference: string | undefined; // the reference the colours on screen were computed with
 
@@ -202,7 +202,7 @@ function start(world: SiteData): void {
     return layer !== undefined && exists(layer.spec);
   }
 
-  /** The population cartogram of `cartogramPlace`, or null while it downloads (ADR 0028). */
+  /** The population cartogram of `cartogramPlace`, or null while it downloads. */
   function populationFile(): CartogramFile | null {
     const scope = cartogramPlace();
     const found = cartograms.get(scope);
@@ -285,7 +285,7 @@ function start(world: SiteData): void {
     }
     // Regions without figures are left out and show their country; only countries are hatched.
     if (unitsOnScreen().some((u) => !u.hasData && u.layer.spec.tier === 0)) lines.push(t(lang, "no_data_note"));
-    // Dots on the map only; the cartogram's shapes are too small for them, so the card says it (ADR 0035).
+    // Dots on the map only; the cartogram's shapes are too small for them, so the card says it.
     if (unitsOnScreen().some((u) => u.broken)) {
       lines.push(t(lang, content?.population ? "break_card_note" : "break_dots_note"));
     }
@@ -390,7 +390,7 @@ function start(world: SiteData): void {
     for (const button of all("[data-map]")) button.setAttribute("aria-pressed", String(button.dataset["map"] === state.map));
     for (const button of all("[data-lang]")) button.setAttribute("aria-pressed", String(button.dataset["lang"] === state.lang));
     byId<HTMLSelectElement>("metric").value = state.metric;
-    // Density is not a change, so "relative to the world" means nothing for it (ADR 0039).
+    // Density is not a change, so "relative to the world" means nothing for it.
     const relative = byId<HTMLInputElement>("relative");
     relative.checked = state.relative && state.metric !== "density";
     relative.disabled = state.metric === "density";
@@ -423,7 +423,7 @@ function start(world: SiteData): void {
       const name = button.dataset["place"] as Scope;
       button.setAttribute("aria-current", String(name === place));
       // In the cartogram, a place without figures for both years is greyed
-      // out rather than offered and then replaced by the world (ADR 0033).
+      // out rather than offered and then replaced by the world.
       const unavailable = state.map === "population" && !hasCartogram(name);
       button.disabled = unavailable;
       button.title = unavailable ? t(state.lang, "place_no_figures") : "";
@@ -481,8 +481,8 @@ function start(world: SiteData): void {
     // The rest can wait until the map stops moving for a moment.
     window.clearTimeout(viewTimer);
     viewTimer = window.setTimeout(() => {
-      // A story's fitted colours hold while the map stays on its region
-      // (ADR 0037); not checked during the flight there.
+      // A story's fitted colours hold while the map stays on its region;
+      // not checked during the flight there.
       const fit = state.fit;
       if (fit !== null && !storyFlight) {
         const centre = placeAt(canvas.view, canvas.size, [canvas.size.width / 2, canvas.size.height / 2]);
@@ -520,7 +520,7 @@ function start(world: SiteData): void {
   // When the place in focus has its own years and the start is one of them
   // (Italy before 1982 has only census years), Play steps through those, so
   // the place's own detail stays on screen at every step instead of
-  // flickering back to the country between censuses (ADR 0037).
+  // flickering back to the country between censuses.
   byId("play").addEventListener("click", () => {
     if (playing !== null) {
       stopPlaying();
@@ -550,7 +550,7 @@ function start(world: SiteData): void {
       if (map === state.map) return;
       hovered = null;
       // The cartogram opens on the whole world, whatever the zoom: zooming
-      // between places is the colour map's (ADR 0029). The place buttons still
+      // between places is the colour map's. The place buttons still
       // pick Europe's or Italy's cartogram.
       if (map === "population") {
         update({ map, focus: "world" });
@@ -620,7 +620,7 @@ function start(world: SiteData): void {
     else void canvas.flyTo(worldView(canvas.size));
   });
 
-  // ---- Stories (ADR 0037) ----
+  // ---- Stories ----
 
   const storiesButton = byId("open-stories");
   const storiesMenu = byId("stories-menu");

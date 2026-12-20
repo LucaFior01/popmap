@@ -1,4 +1,4 @@
-"""The Europe adapter: NUTS regions from Eurostat, on GISCO's shapes (ADR 0022).
+"""The Europe adapter: NUTS regions from Eurostat, on GISCO's shapes.
 
 It serves the harmonisation core from the files `fetch.py` writes to the
 scope's interim folder; it downloads nothing itself.
@@ -24,11 +24,11 @@ from popmap.adapter import CROSSWALK_COLUMNS, OBSERVATION_COLUMNS, UNIT_COLUMNS,
 from popmap.europe import fetch, gisco
 from popmap.raw_cache import DownloadRecord
 
-FIRST_YEAR = 2014  # the first year with nearly every NUTS 3 region (ADR 0022)
+FIRST_YEAR = 2014  # the first year with nearly every NUTS 3 region
 EUROPE_CODE = "EUROPE"
 NUTS_LEVELS = {"nuts3": 3, "nuts2": 2, "country": 0}
 # Eurostat's status codes (`e` estimated, `p` provisional, `b` break in series)
-# and the flags they become (ADR 0024). Other codes are not expected.
+# and the flags they become. Other codes are not expected.
 STATUS_FLAGS = {"e": "estimate", "p": "estimate", "b": "break"}
 EUROSTAT_LICENCE = (
     "Reuse authorised with acknowledgement of the source, Commission Decision 2011/833/EU "

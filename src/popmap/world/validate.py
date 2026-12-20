@@ -1,4 +1,4 @@
-"""World scope, validation: the checks of SPEC section 9 that apply to countries (ADR 0021).
+"""World scope, validation: the checks that apply to countries.
 
 - `hierarchy`: every year, the countries add up to the world unit.
 - `complete`: every country has a figure on every date (WPP has no gaps).

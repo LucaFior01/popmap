@@ -1,4 +1,4 @@
-// Stories: shortcuts to a period and a place that tell something (ADR 0037).
+// Stories: shortcuts to a period and a place that tell something.
 //
 // A story sets the two years and the map type, flies the map to its region,
 // and fits the colour scale to the units of that region, so a story about
@@ -66,7 +66,7 @@ export interface Story {
   fit: FitId | null; // null: the whole map's scale, on the whole world
 }
 
-/** The stories in the menu, in the order shown (ADR 0037). */
+/** The stories in the menu, in the order shown. */
 export const STORIES: readonly Story[] = [
   { id: "miracle", base: 1951, comparison: 1981, map: "choropleth", fit: "italy" },
   { id: "italy2002", base: 2002, comparison: 2026, map: "choropleth", fit: "italy" },

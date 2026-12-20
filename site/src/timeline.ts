@@ -1,4 +1,4 @@
-// The period timeline (ADR 0037): one track with two handles, the start
+// The period timeline: one track with two handles, the start
 // (base year) and the end (comparison year). Each handle carries its year,
 // the dark span between them can be dragged to slide the whole period,
 // and a press on the bare track moves the nearer handle there.

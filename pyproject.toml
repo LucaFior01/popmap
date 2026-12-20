@@ -36,7 +36,6 @@ build-backend = "uv_build"
 [tool.ruff]
 line-length = 100
 target-version = "py312"
-# Markdown is excluded: ruff would reformat code samples inside accepted ADRs.
 extend-exclude = ["*.md"]
 
 [tool.ruff.lint]

@@ -1,6 +1,6 @@
-// Loading one scope's files from site/data/<scope>/ (ADRs 0020, 0024), and
+// Loading one scope's files from site/data/<scope>/, and
 // looking populations up by unit and year. The site reads nothing else:
-// it never calls ISTAT, Eurostat or the UN (SPEC section 2).
+// it never calls ISTAT, Eurostat or the UN.
 
 import type { Feature, MultiPolygon, Polygon } from "geojson";
 import { feature } from "topojson-client";
@@ -9,7 +9,7 @@ import type { GeometryCollection, Topology } from "topojson-specification";
 import { decimalYear, type SeriesBreak } from "./metrics";
 import type { Scope } from "./scope";
 
-/** One time point of a scope (ADR 0024): every unit's values are aligned with this list. */
+/** One time point of a scope: every unit's values are aligned with this list. */
 export interface Observation {
   year: number; // the label on the slider; unique within a scope
   ref_date: string; // ISO date the figures refer to
@@ -24,7 +24,7 @@ export interface UnitRecord {
   values: (number | null)[]; // null: no figure for that observation
   flags?: Record<string, string[]>; // this unit's own flags, keyed by observation position
   // ISTAT's census and registry corrections made since the first observation,
-  // at each observation (ADR 0036); missing where they are all zero or unknown.
+  // at each observation; missing where they are all zero or unknown.
   corrections?: number[];
 }
 
@@ -105,7 +105,7 @@ export class PopulationTable {
 
   /**
    * The time of `year`'s observation, in years, for the annualised rate:
-   * its exact date as a decimal year (ADR 0015). 1 January gives the year
+   * its exact date as a decimal year. 1 January gives the year
    * itself; the census of 4 November 1951 gives 1951.84.
    */
   time(year: number): number {
@@ -135,14 +135,14 @@ export class PopulationTable {
     );
   }
 
-  /** True if the source reports census and registry corrections (ISTAT, ADR 0036). */
+  /** True if the source reports census and registry corrections (ISTAT). */
   get hasCorrections(): boolean {
     return this.file.units.some((unit) => unit.corrections !== undefined);
   }
 
   /**
    * The census and registry corrections a unit's figures took between two
-   * years, in either order (ADR 0036): 0 where the source reports none.
+   * years, in either order: 0 where the source reports none.
    */
   correctionsBetween(unitId: string, a: number, b: number): number {
     const corrections = this.units.get(unitId)?.corrections;
@@ -157,7 +157,7 @@ export class PopulationTable {
   }
 }
 
-/** Each unit's area, measured by the pipeline from full-resolution boundaries (`popmap areas`, ADR 0039). */
+/** Each unit's area, measured by the pipeline from full-resolution boundaries (`popmap areas`). */
 export interface AreasFile {
   format: 1;
   unit: "km2";
@@ -170,7 +170,7 @@ export interface SiteData {
   population: PopulationFile;
   table: PopulationTable;
   units: Record<string, UnitFeature[]>; // by level
-  /** The same shapes with detail under a pixel at a continent's zoom removed, by level (ADR 0029). */
+  /** The same shapes with detail under a pixel at a continent's zoom removed, by level. */
   coarse: Record<string, UnitFeature[]>;
   manifest: Manifest;
   areas: AreasFile;

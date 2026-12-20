@@ -19,7 +19,7 @@ from popmap.europe import gisco
 from popmap.http import ThrottledClient
 from popmap.raw_cache import CachedFile, store, utc_now_iso
 
-# Population on 1 January, both sexes, all ages, every NUTS level (ADR 0022).
+# Population on 1 January, both sexes, all ages, every NUTS level.
 POPULATION_URL = (
     "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/demo_r_pjanaggr3"
     "?format=JSON&lang=EN&sex=T&age=TOTAL&unit=NR"

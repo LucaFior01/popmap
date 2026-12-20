@@ -1,4 +1,4 @@
-"""Pipeline step 7: one contiguous population cartogram per scope, level and year (ADR 0028).
+"""Pipeline step 7: one contiguous population cartogram per scope, level and year.
 
 Reads only the files the site already publishes, `site/data/<scope>/`:
 `population.json` for the populations and `<level>.topo.json` for the
@@ -43,13 +43,13 @@ FORMAT = 1
 type ArcRefs = int | list[ArcRefs]
 LAYER = "units"  # object name inside the TopoJSON files (export.LAYER)
 
-# The projected system each scope measures areas in (ADR 0023): the true map
+# The projected system each scope measures areas in: the true map
 # the cartogram starts from has the right areas.
 SCOPE_CRS = {"italy": "EPSG:32632", "europe": "EPSG:3035", "world": "EPSG:8857"}
 
 # Units whose centroid falls outside this box (degrees west, south, east,
 # north) are left out of the scope's cartogram. Only Europe has one: its map
-# frames the mainland (ADR 0023), and the Canaries, Azores, Madeira and the
+# frames the mainland, and the Canaries, Azores, Madeira and the
 # French overseas regions would stretch the grid across the Atlantic.
 SCOPE_BOX: dict[str, tuple[float, float, float, float]] = {"europe": (-25.0, 33.0, 46.0, 72.0)}
 
@@ -169,8 +169,8 @@ def fill_gaps(years: list[int], values: list[float | None]) -> list[float | None
     jump to its true size for that year and back again (Norway in 2021,
     Albania in 2024). Instead the gap takes the straight line between the
     nearest years with figures, and a gap at either end the nearest figure.
-    Only the shape uses this; the colour and the card still say "no data"
-    (ADR 0041). A unit with no figure in any year is left as it is.
+    Only the shape uses this; the colour and the card still say "no data".
+    A unit with no figure in any year is left as it is.
     """
     known = [(year, value) for year, value in zip(years, values, strict=True) if value is not None]
     if not known or len(known) == len(years):
@@ -217,8 +217,7 @@ def rasterise(
     density. So every unit puts all its people on the grid, however small it
     is. Taking the density of the unit under each cell's centre instead
     loses units smaller than a cell: such a unit grows only in the years
-    when it happens to cover a centre, and pulses when the years are played
-    (ADR 0041).
+    when it happens to cover a centre, and pulses when the years are played.
     """
     ny, nx = shape
     people = np.zeros((ny, nx))
@@ -327,7 +326,7 @@ def build_level(scope: str, level: str, site_dir: Path) -> dict[str, Any]:
         "format": FORMAT,
         "scope": scope,
         "level": level,
-        "method": "Gastner, Seguy and More (2018), flow-based; ADR 0028",
+        "method": "Gastner, Seguy and More (2018), flow-based",
         "grid": [nx, ny],
         # Shared by every year: quantized TopoJSON, so topojson-client reads it.
         "transform": {"scale": [QUANTUM_CELLS, QUANTUM_CELLS], "translate": [0, 0]},

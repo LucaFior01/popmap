@@ -1,12 +1,12 @@
-"""The interface every data source implements (SPEC section 4.3, ADR 0001).
+"""The interface every data source implements.
 
 Adding a source or a country means writing one class that satisfies
 `GeographyAdapter`, with its tests; the harmonisation core (`harmonise.py`),
-the metrics and the front end do not change. There is one adapter per scope
-(ADR 0020): `istat.adapter.IstatAdapter` (Italy), `world.adapter.WorldAdapter`
+the metrics and the front end do not change. There is one adapter per scope:
+`istat.adapter.IstatAdapter` (Italy), `world.adapter.WorldAdapter`
 (countries, UN) and `europe.adapter.EuropeAdapter` (NUTS regions, Eurostat).
 
-Tables are pandas DataFrames (ADR 0006) with the columns listed below.
+Tables are pandas DataFrames with the columns listed below.
 Codes are strings; populations are int64; dates are ISO strings.
 """
 
@@ -24,11 +24,11 @@ from popmap.raw_cache import DownloadRecord
 # own in that language and `name` is used instead.
 UNIT_COLUMNS = ["level", "code", "name", "name_en", "name_it", "parent_code", "nuts2", "nuts3"]
 
-# What a population figure counts (ADR 0024): people usually living there
+# What a population figure counts: people usually living there
 # (resident), the legal population of Italian censuses, or people present on
 # the census night.
 CONCEPTS = ("resident", "legal", "present")
-# Flags an observation can carry (ADR 0024). In tables they are one string,
+# Flags an observation can carry. In tables they are one string,
 # sorted and joined with ";", so that pandas can group and compare them;
 # "" means no flag.
 FLAGS = ("estimate", "projection", "interpolated", "modelled", "break")
@@ -46,7 +46,7 @@ OBSERVATION_COLUMNS = [
     "series",
 ]
 
-# Columns of `crosswalk()`, as fixed by ADR 0005.
+# Columns of `crosswalk()`.
 CROSSWALK_COLUMNS = ["source_code", "valid_from", "valid_to", "ref_code", "weight", "method"]
 
 
@@ -71,7 +71,7 @@ class GeographyAdapter(Protocol):
     """A source of units, population, boundaries and a crosswalk for one geography scheme."""
 
     scheme: str  # "istat", "un", "nuts": the first part of every unit id
-    scope: str  # "italy", "world", "europe": the map it feeds (ADR 0020)
+    scope: str  # "italy", "world", "europe": the map it feeds
     levels: list[str]  # every level of `units()`, finest first
     map_levels: list[str]  # the levels drawn on the map, coarsest first
 
@@ -111,7 +111,7 @@ class GeographyAdapter(Protocol):
 
 @runtime_checkable
 class CorrectionsSource(Protocol):
-    """An adapter whose source says how much of each period's change was corrections (ADR 0036).
+    """An adapter whose source says how much of each period's change was corrections.
 
     Optional: only ISTAT has it. A correction is people added or removed
     when a census count or a registry clean-up was applied, rather than

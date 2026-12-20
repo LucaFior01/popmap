@@ -1,4 +1,4 @@
-"""Tests for the demographic balance reader (ADR 0036), on real excerpts of ISTAT's files."""
+"""Tests for the demographic balance reader, on real excerpts of ISTAT's files."""
 
 from pathlib import Path
 

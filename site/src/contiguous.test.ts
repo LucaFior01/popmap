@@ -34,7 +34,7 @@ const FILE: CartogramFile = {
   left_out: [],
 };
 
-describe("population cartogram files (ADR 0028)", () => {
+describe("population cartogram files", () => {
   it("makes a plain TopoJSON topology of one year, and nothing for a missing year", () => {
     expect(yearTopology(FILE, 2020)?.arcs).toBe(FILE.arcs["2020"]);
     expect(yearTopology(FILE, 1999)).toBeNull();

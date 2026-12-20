@@ -1,5 +1,5 @@
 {
-  "_comment": "Shared by tests/test_metrics.py and site/src/metrics.test.ts (SPEC section 6). Expected values were worked out by hand; annualised is null where undefined (t = b). base and comparison are the year labels (for breaks); the annualised rate uses the exact time between base_date and comparison_date, in years (ADR 0015).",
+  "_comment": "Shared by tests/test_metrics.py and site/src/metrics.test.ts. Expected values were worked out by hand; annualised is null where undefined (t = b). base and comparison are the year labels (for breaks); the annualised rate uses the exact time between base_date and comparison_date, in years.",
   "tolerance": 1e-9,
   "breaks": [[2001, 2002], [2018, 2019]],
   "decimal_years": [

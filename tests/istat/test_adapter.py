@@ -3,9 +3,9 @@
 Two reference municipalities in UTS 201 (Torino), region 01. Municipality
 001099 was merged into 001002, a new code, on 1 January 2021; POSAS 2021
 already includes that merger, as POSAS 2023 really does. The census table
-is on the reconstruction's list, like ISTAT's (ADR 0014); the 1982-2001
+is on the reconstruction's list, like ISTAT's; the 1982-2001
 reconstructions are on the lists of 1991 and 2001, which here hold the
-same two municipalities (ADR 0016).
+same two municipalities.
 """
 
 import json
@@ -72,7 +72,7 @@ def interim(tmp_path: Path) -> Path:
             "is_estimate": [False, False, True, True],
         }
     ).to_parquet(folder / step1.POSAS_TABLE)
-    # The 2020 balance ends on POSAS 2021 (ADR 0036). It is on the list of
+    # The 2020 balance ends on POSAS 2021. It is on the list of
     # 31 December 2020, before the merger. Old loses 12 people to corrections:
     # 3% of 390, a break for its reference municipality.
     pd.DataFrame(

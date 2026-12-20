@@ -1,4 +1,4 @@
-"""Eurostat's NUTS 3 population, used only to validate the ISTAT figures (ADR 0003).
+"""Eurostat's NUTS 3 population, used only to validate the ISTAT figures.
 
 One request to Eurostat's dissemination API returns `demo_r_pjanaggr3`
 (population on 1 January, total, both sexes) for every NUTS 3 region in

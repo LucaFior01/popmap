@@ -1,9 +1,9 @@
-"""Cross-check the crosswalk against ISTAT's Sardinian code file (ADR 0005).
+"""Cross-check the crosswalk against ISTAT's Sardinian code file.
 
 On 1 January 2026 every one of Sardinia's 377 municipalities got a new code.
 Besides recording this in SITUAS, ISTAT published a file pairing each new
 code with the previous one, linked from the "Codici dei comuni, delle province
-e delle regioni" page on istat.it. ADR 0005 uses it as a cross-check, not a
+e delle regioni" page on istat.it. The crosswalk uses it as a cross-check, not a
 second source: every pair in the file must be an RN or AP event in SITUAS
 on the date the file names, and SITUAS must have no other such event in
 Sardinia that day.

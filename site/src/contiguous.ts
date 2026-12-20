@@ -1,4 +1,4 @@
-// The contiguous population cartogram (ADR 0028): loading the precomputed
+// The contiguous population cartogram: loading the precomputed
 // shapes, turning one year of them into shapes, and morphing between years.
 //
 // The pipeline writes one file per scope and level, cartogram-<level>.json.
@@ -71,7 +71,7 @@ function blendRings(a: Ring[], b: Ring[], t: number): Ring[] {
 /**
  * The shape a fraction `t` of the way from `a` to `b`: every point moved in
  * a straight line. Both years move the same points in the same order, so
- * this is the morph between two years (ADR 0028).
+ * this is the morph between two years.
  */
 export function blendShapes(a: CartogramShape, b: CartogramShape, t: number): CartogramShape {
   if (t <= 0) return a;

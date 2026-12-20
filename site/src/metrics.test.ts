@@ -1,4 +1,4 @@
-// The same cases as tests/test_metrics.py, so Python and TypeScript agree (SPEC section 9).
+// The same cases as tests/test_metrics.py, so Python and TypeScript agree.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {

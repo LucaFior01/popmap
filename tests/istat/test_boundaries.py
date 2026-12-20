@@ -2,7 +2,7 @@
 
 The real 2026 zip is 10 MB, too big for the repository, so the tests build a
 miniature with the same folder and file names, the same attribute columns,
-UTM 32N coordinates and no .cpg file (as in the real zip, ADR 0004).
+UTM 32N coordinates and no .cpg file (as in the real zip).
 """
 
 import zipfile
@@ -103,7 +103,7 @@ def test_other_projection_is_refused(tmp_path):
 
 
 def test_area_difference_over_tolerance_is_refused(tmp_path):
-    # Province layer 0.3% wider than its municipalities (tolerance 0.2%, ADR 0009).
+    # Province layer 0.3% wider than its municipalities (tolerance 0.2%).
     with pytest.raises(BoundaryError, match="more than 0.2%"):
         read_boundaries(write_zip(tmp_path, layers(province_scale=1.003)), 2026)
 

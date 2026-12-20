@@ -1,4 +1,4 @@
-// Drawing the one continuous map on a canvas (ADR 0029), and the user's
+// Drawing the one continuous map on a canvas, and the user's
 // zooming, panning and pointing at it.
 //
 // The map is redrawn from scratch on every animation frame that needs it:
@@ -11,7 +11,7 @@
 // kept as Path2D objects and refilled. Colours tween from their old to their
 // new value, so a change of year is smooth.
 //
-// The population cartogram (ADR 0028) is a flat picture instead: its shapes
+// The population cartogram is a flat picture instead: its shapes
 // are drawn in the file's own coordinates and zoomed with the canvas
 // transform, and a change of comparison year morphs them point by point.
 
@@ -37,14 +37,14 @@ import type { UnitView } from "./view";
 /**
  * A unit's fill. Outside the region a story fitted the colours to, the
  * colour is faded most of the way to "no change": those units were left
- * out of the scale, so their colours would mostly sit at its ends (ADR 0037).
+ * out of the scale, so their colours would mostly sit at its ends.
  */
 function unitColour(scale: ColourScale, unit: UnitView): string {
   const colour = scale.colour(unit.value);
   return unit.inFit ? colour : interpolateRgb(colour, scale.colour(scale.domain[1]))(0.72);
 }
 
-/** The map's colours that are not data colours, read from the CSS (ADR 0031). */
+/** The map's colours that are not data colours, read from the CSS. */
 export interface Palette {
   sea: string;
   graticule: string;
@@ -54,7 +54,7 @@ export interface Palette {
   noData: string;
   noDataLine: string;
   ghost: string;
-  breakDot: string; // the dots over a unit whose series breaks within the period (ADR 0035)
+  breakDot: string; // the dots over a unit whose series breaks within the period
 }
 
 /** One layer to draw: its units for the current years, all sharing one colour scale. */
@@ -63,7 +63,7 @@ export interface LayerContent {
   units: UnitView[];
 }
 
-/** What the population cartogram shows (ADR 0028). */
+/** What the population cartogram shows. */
 export interface PopulationContent {
   file: CartogramFile;
   base: number;
@@ -82,7 +82,7 @@ export interface MapCallbacks {
   onView: (view: GeoView) => void;
   /** The unit under the pointer (or the crosshair) changed; null over nothing. */
   onHover: (unit: UnitView | null) => void;
-  /** A click or tap (not a drag) on a unit, or on nothing: pins or unpins its card (ADR 0037). */
+  /** A click or tap (not a drag) on a unit, or on nothing: pins or unpins its card. */
   onSelect: (unit: UnitView | null) => void;
 }
 
@@ -542,7 +542,7 @@ export class MapCanvas {
 
   /**
    * Small dots on a clear background, laid over a unit's colour when its
-   * series breaks within the period (ADR 0035): the colour still reads,
+   * series breaks within the period: the colour still reads,
    * and the dots say part of the change may be a revision, not people.
    */
   private makeDots(palette: Palette): CanvasPattern | null {
@@ -761,7 +761,7 @@ export class MapCanvas {
       geoPath(null, outline as unknown as CanvasRenderingContext2D)(shape);
       context.fillStyle = this.fillFor(`pop|${id}`, now);
       context.fill(outline);
-      // No dots here: on small shapes they read as noise; the card names the break (ADR 0035).
+      // No dots here: on small shapes they read as noise; the card names the break.
       context.strokeStyle = palette.borderFine;
       context.lineWidth = 0.6 / k;
       context.stroke(outline);

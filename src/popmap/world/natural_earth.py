@@ -1,4 +1,4 @@
-"""Natural Earth's country shapes, and how they are matched to the UN's countries (ADR 0021).
+"""Natural Earth's country shapes, and how they are matched to the UN's countries.
 
 Natural Earth's admin-0 countries at 1:50 million is a public-domain
 shapefile of 242 countries and territories, detailed enough for a world map

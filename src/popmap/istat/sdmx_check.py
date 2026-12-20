@@ -1,14 +1,14 @@
-"""Cross-check the bulk files against ISTAT's SDMX database, for one municipality (ADR 0008).
+"""Cross-check the bulk files against ISTAT's SDMX database, for one municipality.
 
-The bulk files (ADR 0002) are the data source. This check asks ISTAT's SDMX
+The bulk files are the data source. This check asks ISTAT's SDMX
 service, which serves the same database through a different route, for
 Roma's whole series in both dataflows (two requests) and compares every
 year with the bulk files, including the "estimate" flag of the latest year.
 
-The service is slow and sometimes does not answer at all, so (ADR 0008):
+The service is slow and sometimes does not answer at all, so:
 
 - a timeout or server error *skips* the check and says why; the run goes on;
-- HTTP 429 stops the run like any other rate-limit refusal (SPEC section 7);
+- HTTP 429 stops the run like any other rate-limit refusal;
 - a *mismatch*, when SDMX does answer, fails the run: two routes to the same
   database must agree exactly.
 
@@ -32,7 +32,7 @@ SDMX_DATA_URL = "https://esploradati.istat.it/SDMXWS/rest/data"
 SDMX_CSV = "application/vnd.sdmx.data+csv;version=1.0.0"
 CHECK_MUNICIPALITY = "058091"  # Roma: large, and its code has not changed since 2002
 
-# Dataflow IDs and series keys from ADR 0002. AGE and SEX are in a different
+# Dataflow IDs and series keys. AGE and SEX are in a different
 # order in the two dataflows, so each key is written out in full.
 POSAS_FLOW = "22_289_DF_DCIS_POPRES1_24"  # FREQ.REF_AREA.DATA_TYPE.SEX.AGE.MARITAL_STATUS
 RECONSTRUCTION_FLOW = (
