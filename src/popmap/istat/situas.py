@@ -1,4 +1,4 @@
-"""Read two reports from SITUAS, ISTAT's register of territorial units (ADR 0005).
+"""Read two reports from SITUAS, ISTAT's register of territorial units.
 
 SITUAS serves each report as JSON from `situas-servizi.istat.it`: the call
 names the report (`pfun`) and a date (`pdata`, dd/mm/yyyy), and the answer is

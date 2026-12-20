@@ -1,6 +1,6 @@
-"""Pipeline step 3: build the municipal crosswalk from SITUAS (ADR 0005).
+"""Pipeline step 3: build the municipal crosswalk from SITUAS.
 
-What it does, in order (SPEC section 7):
+What it does, in order:
 
 1. Read the reference date written by step 2 (`fetch_boundaries`).
 2. Download SITUAS report 129 (every municipal event since 1991) and report
@@ -8,13 +8,13 @@ What it does, in order (SPEC section 7):
 3. Check that report 61 lists exactly the municipalities of the boundary
    file: the map and the data must be on the same units.
 4. Download ISTAT's Sardinian code file and check that its 377 old-to-new
-   pairs are exactly SITUAS's Sardinian recodes of that day (ADR 0005).
+   pairs are exactly SITUAS's Sardinian recodes of that day.
 5. Build the crosswalk (`crosswalk.py`): follow every code's events forward
    to the reference date, ignoring later events.
 6. Write `crosswalk.parquet`, report 61 as `reference_municipalities.parquet`
    (for its NUTS 2024 codes), a report (events left out because they come
    after the reference date, and partial transfers that cross a UTS
-   boundary, ADR 0005) and the download records, to `data/interim/`.
+   boundary) and the download records, to `data/interim/`.
 
 As in the other steps, nothing is written until everything has succeeded.
 Two requests to SITUAS, a third ISTAT host whose limits are unknown, and

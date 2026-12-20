@@ -1,4 +1,4 @@
-"""The World adapter: every country, from WPP, on Natural Earth's shapes (ADR 0021).
+"""The World adapter: every country, from WPP, on Natural Earth's shapes.
 
 It serves the harmonisation core from the files `fetch.py` writes to the
 scope's interim folder; it downloads nothing itself.
@@ -21,7 +21,7 @@ from popmap.adapter import CROSSWALK_COLUMNS, OBSERVATION_COLUMNS, UNIT_COLUMNS,
 from popmap.raw_cache import DownloadRecord
 from popmap.world import fetch, natural_earth, wpp
 
-EQUAL_EARTH = "EPSG:8857"  # equal-area, for areas and centroids (ADR 0023)
+EQUAL_EARTH = "EPSG:8857"  # equal-area, for areas and centroids
 WORLD_CODE = "WORLD"
 
 
@@ -77,7 +77,7 @@ class WorldAdapter:
         if no_population or no_shape:
             raise WorldAdapterError(
                 f"Shapes with no WPP country: {sorted(no_population)}; WPP countries with no "
-                f"shape and no rule: {sorted(no_shape)}. Update map_units.csv (ADR 0021)."
+                f"shape and no rule: {sorted(no_shape)}. Update map_units.csv."
             )
         target = {code: into.get(code, code) for code in wpp_codes - not_shown}
         return units, target
@@ -128,7 +128,7 @@ class WorldAdapter:
                 "list_date": dates,
                 "population": rows["population"].to_numpy(),
                 # WPP prefers de facto (present) counts as its inputs (WPP 2024
-                # methodology report), so its series is not a resident population (ADR 0034).
+                # methodology report), so its series is not a resident population.
                 "concept": "present",
                 "flags": ["projection" if p else "" for p in rows["projection"]],
                 "series": f"wpp{self.reference_version()}",

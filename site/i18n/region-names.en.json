@@ -1,5 +1,5 @@
 {
-  "_comment": "Common English names of Italian regions, by ISTAT region code (SPEC section 8.5). Regions without a common English name keep their official Italian name and are not listed.",
+  "_comment": "Common English names of Italian regions, by ISTAT region code. Regions without a common English name keep their official Italian name and are not listed.",
   "01": "Piedmont",
   "02": "Aosta Valley",
   "03": "Lombardy",

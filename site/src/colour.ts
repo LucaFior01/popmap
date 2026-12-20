@@ -1,4 +1,4 @@
-// The choropleth colour scale (SPEC section 8.2, ADR 0030).
+// The choropleth colour scale.
 //
 // Diverging about "no change", in the colours of ColorBrewer's purple–orange
 // scheme, which stays distinguishable for the common forms of colour
@@ -11,15 +11,15 @@
 // the short side looks short.
 //
 // Within each side, colour follows the square root of the distance from
-// "no change" (ADR 0038). Rates are skewed: a few places (the Gulf states,
+// "no change". Rates are skewed: a few places (the Gulf states,
 // Equatorial Guinea) sit far beyond the rest in every period, and on a
 // linear ramp the typical place only reaches the pale part. The square root
 // keeps zero, sign and order, and spreads the values where most places sit;
 // the legend bar stays linear in value, so its colours bunch near zero.
 //
-// For a given base year the domain is fixed while the comparison year moves
-// (SPEC section 8.2, ADR 0027), so dragging shows change rather than
-// rescaling. One scale serves every layer of the map (ADR 0029), so a place
+// For a given base year the domain is fixed while the comparison year moves,
+// so dragging shows change rather than
+// rescaling. One scale serves every layer of the map, so a place
 // keeps its colour as the map zooms from countries to provinces.
 
 import { interpolateLab, piecewise } from "d3-interpolate";
@@ -34,10 +34,10 @@ export interface ColourScale {
   colour: (value: number) => string;
   domain: [number, number, number]; // low, no change, high (density: low, geometric middle, high)
   classes: number[]; // class boundaries for a classed scale; empty when continuous
-  log: boolean; // sequential on a logarithmic axis (density, ADR 0039) rather than diverging
+  log: boolean; // sequential on a logarithmic axis (density) rather than diverging
 }
 
-/** Distance along a side of the ramp, 0 to 1, for a share of the side's range (ADR 0038). */
+/** Distance along a side of the ramp, 0 to 1, for a share of the side's range. */
 export function ramp(share: number): number {
   return Math.sqrt(Math.min(1, Math.max(0, share)));
 }
@@ -45,17 +45,17 @@ export function ramp(share: number): number {
 
 export const OUTLIER_QUANTILE = 0.98;
 /**
- * Lower than ADR 0025's 3: each side now has its own, smaller sample. On
+ * Lower than the earlier 3: each side now has its own, smaller sample. On
  * 2014–2025 one Bulgarian NUTS 3 region at −5.9% a year (2.8 times the
  * 98th percentile) would otherwise set the whole decline side.
  */
 export const OUTLIER_RATIO = 2;
-/** The short side spans at least this share of the long one (ADR 0030). */
+/** The short side spans at least this share of the long one. */
 export const SHORT_SIDE_SHARE = 0.1;
 
 /**
  * How far one side of the scale reaches, from the deviations (all ≥ 0) on
- * that side (ADR 0025, applied to each side on its own). Normally the
+ * that side (each side on its own). Normally the
  * largest deviation. But when that is more than `OUTLIER_RATIO` (2) times the
  * deviation at the 98th percentile, a few extreme units would wash every
  * other colour out (the Gulf states grew more than 100-fold since 1950):
@@ -150,7 +150,7 @@ export function colourScale(domain: [number, number, number], type: ScaleType, t
   return { colour, domain, classes, log: false };
 }
 
-// Density (ADR 0039) runs over four orders of magnitude, from a few people
+// Density runs over four orders of magnitude, from a few people
 // per km² in deserts to thousands in cities, so it is coloured on a log
 // axis, in one hue: there is no "no change" to diverge from. Blue-green, so
 // it never reads as the purple growth or orange decline of the other measures.
@@ -162,7 +162,7 @@ const DENSITY_RAMPS: Record<Theme, string[]> = {
 
 /** Classes in a classed density scale, at equal steps of the logarithm. */
 export const DENSITY_CLASSES = 8;
-/** Densities below and above these percentiles take the colour at the end, as outliers do in ADR 0025. */
+/** Densities below and above these percentiles take the colour at the end, as outliers do on the change scale. */
 export const DENSITY_QUANTILES: [number, number] = [0.02, 0.98];
 /** The density domain spans at least this ratio, so a region of near-equal densities is not painted end to end. */
 export const DENSITY_MIN_RATIO = 10;

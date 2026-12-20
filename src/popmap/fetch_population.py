@@ -1,24 +1,24 @@
 """Pipeline step 1: download ISTAT's municipal population files and read them.
 
-What it does, in order (SPEC section 7, ADR 0002):
+What it does, in order:
 
 1. Read the POS page on demo.istat.it to learn which years are on offer,
    open each year's page and download that year's municipal POSAS file.
-2. Read the RIC page and download the 2002-2019 reconstruction (ADR 0007).
+2. Read the RIC page and download the 2002-2019 reconstruction.
 3. Read the P02 page and download each year's municipal demographic
    balance, which says how much of each year's change was census and
-   registry corrections (ADR 0036).
+   registry corrections.
 4. Store every file in the raw cache under its checksum.
 5. Read every file, which also checks it (see `istat/posas.py`,
    `istat/reconstruction.py` and `istat/balance.py`).
-6. Compare Roma's series with ISTAT's SDMX database (`istat/sdmx_check.py`,
-   ADR 0008). Last, so a hung SDMX request cannot cost the bulk downloads.
+6. Compare Roma's series with ISTAT's SDMX database (`istat/sdmx_check.py`).
+   Last, so a hung SDMX request cannot cost the bulk downloads.
 7. Write three tidy tables to `data/interim/` for the next steps, plus the
    list of downloads for the manifest and the cross-check report.
 
 Nothing is written until every download and every check has succeeded, so
 a failed run leaves the previous run's outputs in place ("keep the last
-good data", SPEC section 7).
+good data").
 
 With 8 POSAS years and 7 balance years this is 36 requests, so about 9
 minutes at one request every 15 seconds, plus however long SDMX takes to answer (up to 5 minutes
@@ -109,7 +109,7 @@ def read_posas_files(posas: dict[int, CachedFile]) -> pd.DataFrame:
 
 
 def read_balance_files(balance: dict[int, CachedFile]) -> pd.DataFrame:
-    """Read every downloaded balance year into one table (ADR 0036).
+    """Read every downloaded balance year into one table.
 
     Columns: `municipality_code` (str), `year` (int64, the year the balance
     covers, 1 January to 31 December), `start`, `end`, `correction` (int64)

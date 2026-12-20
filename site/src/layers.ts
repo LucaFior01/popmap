@@ -1,4 +1,4 @@
-// The detail layers of the one continuous map (ADR 0029).
+// The detail layers of the one continuous map.
 //
 // The world's countries are always drawn. Europe's NUTS regions and Italy's
 // regions and provinces are drawn over them, and fade in as the map is
@@ -64,7 +64,7 @@ export function layerOpacities(
 /**
  * True for Europe's units in Italy when an Italy layer of the same tier
  * exists: they are then left out, so Italy is always drawn from ISTAT's
- * regions and provinces (SPEC section 4).
+ * regions and provinces.
  */
 export function replacedByItaly(layer: LayerSpec, code: string, exists: (layer: LayerSpec) => boolean): boolean {
   if (layer.scope !== "europe" || !code.startsWith("IT")) return false;

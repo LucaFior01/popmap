@@ -1,6 +1,6 @@
 // What the map shows for one state: every unit's populations and measure,
 // layer by layer, plus the one colour scale they
-// share (ADRs 0029, 0030). Pure functions of the data and the state, so the
+// share. Pure functions of the data and the state, so the
 // drawing code only draws.
 
 import { colourDomain, colourScale, densityDomain, densityScale, type ColourScale, type Theme } from "./colour";
@@ -16,7 +16,7 @@ export interface LayerData {
   table: PopulationTable;
   features: UnitFeature[];
   coarse?: Map<string, UnitFeature>; // simplified shapes by unit id, for drawing zoomed out
-  areas?: Record<string, number>; // km² by unit code, measured by the pipeline (ADR 0039)
+  areas?: Record<string, number>; // km² by unit code, measured by the pipeline
 }
 
 export interface UnitView {
@@ -27,23 +27,23 @@ export interface UnitView {
   pComparison: number;
   value: number; // the selected measure (NaN where undefined or without data)
   hasData: boolean;
-  inFit: boolean; // in the region a story fitted the colours to (always true without one); others are drawn faded (ADR 0037)
+  inFit: boolean; // in the region a story fitted the colours to (always true without one); others are drawn faded
   // The unit's own series has a break within the period (Eurostat's "b", or
-  // ISTAT's large census corrections while they are counted): drawn dotted (ADR 0035).
+  // ISTAT's large census corrections while they are counted): drawn dotted.
   broken: boolean;
 }
 
 /**
  * The earliest year a layer must have to be drawn: the base year for the
  * measures of change; for density, which looks at one year, the comparison
- * year itself (ADR 0039), so Europe's regions show density in 2020 even with
+ * year itself, so Europe's regions show density in 2020 even with
  * a 2000 base.
  */
 export function neededFrom(state: AppState): number {
   return state.metric === "density" ? state.comparison : state.base;
 }
 
-/** True when a layer is loaded and its source covers both years (ADR 0029). */
+/** True when a layer is loaded and its source covers both years. */
 export function layerExists(layer: LayerData | undefined, base: number, comparison: number): boolean {
   return layer !== undefined && coversPeriod(layer.table.years, base, comparison);
 }
@@ -62,8 +62,8 @@ export function drawnFeatures(
 /**
  * The index of some units taken together: the sum of their populations in
  * the comparison year over the sum in the base year, counting only units
- * with a figure in both years (ADR 0024). With `excludeCorrections`, ISTAT's
- * corrections are left out of the sums as they are from each unit (ADR 0036).
+ * with a figure in both years. With `excludeCorrections`, ISTAT's
+ * corrections are left out of the sums as they are from each unit.
  */
 export function totalIndex(
   table: PopulationTable,
@@ -85,7 +85,7 @@ export function totalIndex(
 }
 
 /**
- * The comparison years the colour scale is fitted to (ADR 0027): those on
+ * The comparison years the colour scale is fitted to: those on
  * the same side of the base year as the chosen comparison year, the base
  * year included. With census years back to 1951, fitting a 2014 base to
  * every year would let 1951-2014 set the colours of 2014-2026 and wash
@@ -102,7 +102,7 @@ export const RATE_MIN_YEARS = 5;
  * The comparison years that fit the colour scale for a measure. For the
  * annualised rate, periods of a year or two give rates far more extreme
  * than any longer period (one bad year in a small region), and would make
- * every long period pale (ADR 0030); they count only when the chosen
+ * every long period pale; they count only when the chosen
  * period is that short itself.
  */
 export function yearsForScale(
@@ -121,7 +121,7 @@ export function yearsForScale(
  * A unit's populations in the base and comparison years, or undefined where
  * one is missing. With `excludeCorrections`, the census and registry
  * corrections made between the two dates are taken off the later one, so
- * the change counts only births, deaths and moves (ADR 0036). Taking them
+ * the change counts only births, deaths and moves. Taking them
  * off the later date in both directions keeps index(b, t) × index(t, b) = 100².
  */
 export function periodPopulations(
@@ -141,8 +141,8 @@ export function periodPopulations(
 
 /**
  * True if the unit's own series has a break within the period. ISTAT's
- * breaks are its large census corrections (ADR 0035), so they no longer
- * count once the corrections are taken out (ADR 0036).
+ * breaks are its large census corrections, so they no longer
+ * count once the corrections are taken out.
  */
 export function hasBreak(table: PopulationTable, unitId: string, state: AppState): boolean {
   if (state.corrections && table.hasCorrections) return false;
@@ -169,7 +169,7 @@ function valueOf(
   return metricValue(state.metric, pair[0], pair[1], table.time(state.base), table.time(comparison), relativeTo);
 }
 
-/** The EU's 27 members, by NUTS country code: the reference when Europe is in focus (ADR 0040). */
+/** The EU's 27 members, by NUTS country code: the reference when Europe is in focus. */
 export const EU27 = new Set(
   "AT BE BG CY CZ DE DK EE EL ES FI FR HR HU IE IT LT LU LV MT NL PL PT RO SE SI SK".split(" "),
 );
@@ -184,7 +184,7 @@ export interface Reference {
 }
 
 /**
- * The reference for "relative to" (ADR 0040): Italy when Italy is in focus,
+ * The reference for "relative to": Italy when Italy is in focus,
  * the EU when Europe is, the world otherwise. A reference whose source does
  * not cover both years falls back to the world, as the map does.
  */
@@ -214,12 +214,12 @@ function relativeTo(reference: Reference | undefined, state: AppState, compariso
 }
 
 /**
- * The colour scale for a state (ADR 0030). Its domain covers every drawn
+ * The colour scale for a state. Its domain covers every drawn
  * unit of every layer that exists for the period, over every comparison
  * year on the slider's side of the base year that the layer has, so it
  * stays fixed while the comparison year moves and while the map zooms.
  * When a story has fitted the colours to a region, only that region's
- * units count (ADR 0037).
+ * units count.
  */
 export function colourScaleFor(layers: readonly LayerData[], state: AppState, theme: Theme): ColourScale {
   const exists = (spec: LayerSpec) =>

@@ -98,7 +98,7 @@ def test_census_join_allows_small_gaps_only():
 
 
 def test_census_join_after_1981_allows_the_1982_reconstruction_its_gap():
-    # ISTAT's 1982-1991 reconstruction starts 2.3% below the 1981 census in Lodi (ADR 0016).
+    # ISTAT's 1982-1991 reconstruction starts 2.3% below the 1981 census in Lodi.
     censuses = province_years([1981], [1000])
     assert check_census_join(province_years([1982], [977]), censuses).passed
     assert not check_census_join(province_years([1982], [969]), censuses).passed

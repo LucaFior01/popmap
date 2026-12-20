@@ -1,11 +1,11 @@
-"""Pipeline step 6: write the files the website reads (SPEC section 7, ADRs 0011, 0020, 0024).
+"""Pipeline step 6: write the files the website reads.
 
 Writes to the scope's folder, `site/data/<scope>/`:
 
-- `population.json`, format 2 (ADR 0024): the list of observations (dates,
+- `population.json`, format 2: the list of observations (dates,
   concept, flags), and for every unit on the map one array of populations
   aligned with that list, `null` where there is no figure. Where the source
-  reports census and registry corrections (ISTAT, ADR 0036), a unit also
+  reports census and registry corrections (ISTAT), a unit also
   gets `corrections`: the corrections made since the first observation, at
   each observation, so those of any period are one subtraction.
 - `<level>.topo.json` for each map level: the shapes, simplified with
@@ -19,7 +19,7 @@ Writes to the scope's folder, `site/data/<scope>/`:
 It refuses to run unless the scope's validation report says every check
 passed, so a site is never built from data that failed validation. It also
 checks that each TopoJSON file holds exactly the units of its level in the
-population file (SPEC section 9).
+population file.
 """
 
 import hashlib
@@ -40,13 +40,13 @@ from popmap.harmonise import HARMONISED_TABLE
 from popmap.manifest import downloads_to_json
 from popmap.raw_cache import DownloadRecord, utc_now_iso
 
-FORMAT = 2  # of population.json (ADR 0024)
+FORMAT = 2  # of population.json
 REPORT = "validation_report.json"  # written by each scope's validation step
 VALIDATION_DOWNLOADS = "validation_downloads.json"
 WGS84 = "EPSG:4326"
-SIMPLIFY = "15%"  # share of vertices kept by mapshaper (ADR 0011)
-QUANTIZATION = "1e5"  # TopoJSON grid: about 10 m across Italy (ADR 0011)
-MAX_TOPOJSON_BYTES = 500_000  # SPEC section 5.3
+SIMPLIFY = "15%"  # share of vertices kept by mapshaper
+QUANTIZATION = "1e5"  # TopoJSON grid: about 10 m across Italy
+MAX_TOPOJSON_BYTES = 500_000
 LAYER = "units"  # object name inside each TopoJSON file
 MAPSHAPER_IN_SITE = Path("site/node_modules/.bin/mapshaper")
 
@@ -58,7 +58,7 @@ class ExportError(RuntimeError):
 def population_file(
     table: pd.DataFrame, map_levels: list[str], header: dict[str, Any]
 ) -> dict[str, Any]:
-    """The content of `population.json`, format 2 (ADR 0024), for the map levels of `table`.
+    """The content of `population.json`, format 2, for the map levels of `table`.
 
     A flag shared by every unit of a date (ISTAT's estimate year, the UN's
     projections) is written once on the observation; any other flag is
@@ -128,7 +128,7 @@ def unit_entry(
 
 
 def add_corrections(population: dict[str, Any], corrections: pd.DataFrame) -> None:
-    """Give each unit of `population` its cumulative corrections at every observation (ADR 0036).
+    """Give each unit of `population` its cumulative corrections at every observation.
 
     `corrections[i]` is the sum of the unit's corrections dated on or before
     observation i. Units whose corrections are all zero get no array.
@@ -150,7 +150,7 @@ def unit_features(
     """One level's shapes in WGS84, with id, names, parent and area centroid as properties.
 
     The centroid is computed in the shapes' own projected system (UTM 32N for
-    Italy, an equal-area projection for the world and Europe, ADR 0023).
+    Italy, an equal-area projection for the world and Europe).
     `name_en` and `name_it` are written only for levels where some unit has them.
     """
     if shapes.crs is None or not shapes.crs.is_projected:
@@ -223,7 +223,7 @@ def check_topojson(path: Path, population: dict[str, Any], level: str) -> None:
         )
     size = path.stat().st_size
     if size > MAX_TOPOJSON_BYTES:
-        raise ExportError(f"{path.name} is {size:,} bytes, over {MAX_TOPOJSON_BYTES:,} (ADR 0011)")
+        raise ExportError(f"{path.name} is {size:,} bytes, over {MAX_TOPOJSON_BYTES:,}")
 
 
 def file_record(path: Path) -> dict[str, Any]:

@@ -1,4 +1,4 @@
-"""Tests for the census and registry corrections' break flags (ADR 0035, 0036)."""
+"""Tests for the census and registry corrections' break flags."""
 
 import pandas as pd
 

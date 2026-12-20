@@ -20,7 +20,7 @@ const FRAME: Frame = { width: 1440, height: 900 };
 const distance = (a: Point | null, b: Point | null): number =>
   a === null || b === null ? Number.POSITIVE_INFINITY : Math.hypot(a[0] - b[0], a[1] - b[1]);
 
-describe("adaptive projection (ADR 0029)", () => {
+describe("adaptive projection", () => {
   it("is Equal Earth for the whole world", () => {
     expect(blendWeight(1)).toBe(0);
     const view: GeoView = { lon: 10, lat: 0, zoom: 1 };

@@ -1,4 +1,4 @@
-# Lint, type checks and tests on every push (SPEC section 3).
+# Lint, type checks and tests on every push.
 # Offline only: tests marked `network` are skipped, so CI never spends ISTAT's rate limit.
 name: CI
 

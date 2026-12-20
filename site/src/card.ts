@@ -1,4 +1,4 @@
-// The card for the unit under the pointer (SPEC section 8.4): its name and
+// The card for the unit under the pointer: its name and
 // source, the chosen measure in large type, a small line of its population
 // over every year its source has, then both populations, the absolute and %
 // change, the index and the annualised rate, and a warning when the period
@@ -16,7 +16,7 @@ export interface CardContext {
   state: AppState;
   name: string;
   breaks: BreakNote[]; // the unit's source's series breaks
-  reference: ReferenceName; // what "relative to" compares with (ADR 0040)
+  reference: ReferenceName; // what "relative to" compares with
   referenceIndex: number; // its index over the period
   colour: string; // the unit's colour on the map
 }
@@ -113,12 +113,12 @@ export function cardContent(unit: UnitView, context: CardContext): HTMLElement[]
     );
   const list = element("dl", "card-rows");
   list.append(population(base, unit.pBase), population(comparison, unit.pComparison));
-  // The area density is measured against (ADR 0039).
+  // The area density is measured against.
   const area = unit.layer.areas?.[unit.feature.properties.code];
   if (metric === "density" && area !== undefined) {
     list.append(row(t(lang, "area"), t(lang, "area_km2", { value: formatInteger(lang, Math.round(area)) })));
   }
-  // ISTAT's census and registry corrections in the period (ADR 0036): shown
+  // ISTAT's census and registry corrections in the period: shown
   // whenever there are any, and left out of the change when the option is on.
   const corrections = table.correctionsBetween(unit.unitId, base, comparison);
   const excluded = state.corrections && corrections !== 0;

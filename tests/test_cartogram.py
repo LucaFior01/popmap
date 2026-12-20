@@ -1,4 +1,4 @@
-"""Tests of the contiguous cartogram (ADR 0028): the flow, the arcs, and one small map."""
+"""Tests of the contiguous cartogram: the flow, the arcs, and one small map."""
 
 import numpy as np
 import pytest
@@ -118,7 +118,7 @@ def test_a_small_map_reaches_its_target_areas():
 
 def test_a_unit_smaller_than_a_cell_keeps_its_people_on_the_grid():
     # A square a third of a cell wide, lying between cell centres: under the
-    # old centre rule it put nobody on the grid and could not grow (ADR 0041).
+    # old centre rule it put nobody on the grid and could not grow.
     tiny = shapely.box(1.05, 1.05, 1.38, 1.38)
     density, mean = 900.0, 1.0
     grid = build.rasterise([tiny], np.array([density]), mean, (4, 4))

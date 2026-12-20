@@ -1,4 +1,4 @@
-// Light, dark or the system's choice (ADR 0031). The choice is the viewer's
+// Light, dark or the system's choice. The choice is the viewer's
 // preference, not part of what the map shows, so it is kept in the browser
 // (localStorage) rather than in the link.
 

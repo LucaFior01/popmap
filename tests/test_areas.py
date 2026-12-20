@@ -1,4 +1,4 @@
-"""Tests for the areas step (ADR 0039), on small hand-made inputs."""
+"""Tests for the areas step, on small hand-made inputs."""
 
 import geopandas as gpd
 import pandas as pd

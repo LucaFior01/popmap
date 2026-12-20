@@ -1,4 +1,4 @@
-"""Map every municipality code that ever held data onto the reference municipalities (ADR 0005).
+"""Map every municipality code that ever held data onto the reference municipalities.
 
 The crosswalk has one row per *lifetime* of a code: the period in which the
 code stood for one municipality. Most codes have one lifetime, but ISTAT has
@@ -6,7 +6,7 @@ reused 48 codes (Sardinia's codes were changed in 2006 and given back in
 2016, for example), so a code alone does not identify a municipality; a code
 and a date do.
 
-Columns, as fixed by ADR 0005:
+Columns:
 
 - `source_code`: the 6-digit code.
 - `valid_from`: first day the code was in force (ISO date), or empty if it
@@ -15,7 +15,7 @@ Columns, as fixed by ADR 0005:
   is on the reference date. The lifetime is [valid_from, valid_to).
 - `ref_code`: the reference municipality its people are found in on the
   reference date, reached by following the code's events forward in time.
-- `weight`: always 1 in the PoC (ADR 0005, option 1).
+- `weight`: always 1 in the PoC.
 - `method`: how exact the mapping is, the least exact case winning:
   `partial_ignored` (part of the territory changed hands between 2002 and
   the reference date, and the people in it are left where ISTAT counted
@@ -216,7 +216,7 @@ def match_list_date(crosswalk: pd.DataFrame, codes: set[str], year: int) -> str:
 def cross_uts_partial_transfers(events: pd.DataFrame, reference_date: str) -> pd.DataFrame:
     """Partial transfers between 2002 and the reference date whose two sides were in different UTS.
 
-    ADR 0005 ignores partial transfers, which is exact at UTS level only when
+    The crosswalk ignores partial transfers, which is exact at UTS level only when
     both sides are in the same UTS. These are the exceptions, for the run
     report. On the data of 4 December 2026: Posada and Budoni, 2011.
     """

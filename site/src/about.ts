@@ -1,4 +1,4 @@
-// The about panel (SPEC section 8.6): sources with links and licences,
+// The about panel: sources with links and licences,
 // retrieval dates from the manifest, the population concept, the reference
 // geography and the known series breaks. The CSV button lives here too.
 

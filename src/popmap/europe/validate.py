@@ -1,4 +1,4 @@
-"""Europe scope, validation (ADR 0022).
+"""Europe scope, validation.
 
 - `hierarchy`: every year, NUTS 3 regions add up to their NUTS 2 region,
   NUTS 2 regions to their country, and countries to Europe, wherever the
@@ -7,7 +7,7 @@
   least one figure. A region with none means Eurostat and GISCO use
   different NUTS versions; the run fails rather than draw it grey for ever.
 - `eurostat_nuts2`, `eurostat_countries`: the sums equal Eurostat's own
-  published NUTS 2 and country figures within 0.1% (the tolerance of ADR 0003).
+  published NUTS 2 and country figures within 0.1% (the same tolerance as Italy's check).
 """
 
 from pathlib import Path
@@ -20,7 +20,7 @@ from popmap.harmonise import HARMONISED_TABLE
 from popmap.scope_checks import compare_totals, levels_add_up, write_report
 from popmap.validate import CheckResult
 
-EUROSTAT_TOLERANCE = 0.001  # 0.1%, as ADR 0003
+EUROSTAT_TOLERANCE = 0.001  # 0.1%, as for Italy
 
 
 def check_every_region_has_data(table: pd.DataFrame, units: pd.DataFrame) -> CheckResult:

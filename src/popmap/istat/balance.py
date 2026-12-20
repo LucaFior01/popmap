@@ -1,4 +1,4 @@
-"""Read ISTAT's yearly demographic balance by municipality (ADR 0036).
+"""Read ISTAT's yearly demographic balance by municipality.
 
 The balance ("bilancio demografico", file `P2_<YYYY>_it_Comuni.zip` on
 demo.istat.it) splits a municipality's change over year Y, from 1 January Y
@@ -6,7 +6,7 @@ to 31 December Y, into births, deaths, moves between municipalities, moves
 abroad, territorial changes and, from the permanent census on, an
 "Aggiustamento statistico": the people added or removed when the year's
 census count and the registry clean-ups ("altri motivi") are applied. It is
-that last column the map can take out of the change (ADR 0036).
+that last column the map can take out of the change.
 
 Layout, checked on every file from 2019 to 2025 (11 December 2026):
 

@@ -1,4 +1,4 @@
-# Monthly data refresh (SPEC section 7). Runs the whole pipeline for every
+# Monthly data refresh. Runs the whole pipeline for every
 # scope (Italy, Europe, world); if ISTAT, the UN, Eurostat, GISCO or Natural
 # Earth published a new or revised population or boundary file, it opens a
 # pull request with the new site/data/. It never commits to main.
@@ -25,7 +25,7 @@ concurrency:
 jobs:
   refresh:
     runs-on: ubuntu-latest
-    timeout-minutes: 90 # the build plus about 20 minutes of cartograms (ADR 0028)
+    timeout-minutes: 90 # the build plus about 20 minutes of cartograms
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6

@@ -1,20 +1,20 @@
-"""The ISTAT adapter: Italy's municipalities, provinces (UTS) and regions (ADR 0001).
+"""The ISTAT adapter: Italy's municipalities, provinces (UTS) and regions.
 
 It serves the harmonisation core from the files that pipeline steps 1-3
 write to `data/interim/`; it downloads nothing itself.
 
-Which figures are used (SPEC section 5.1, ADR 0007):
+Which figures are used:
 
 - 2002 up to the year before the first POSAS file: the reconstruction,
   series "reconstruction". It is on one municipality list (1 January 2020).
 - From the first POSAS year (2019): POSAS, series "posas". The reconstruction's
   overlapping years are left out here and only used by the validation step.
 - 1982-2001: ISTAT's intercensal reconstructions 1982-1991 and 1992-2001,
-  series "reconstruction", on 1 January (ADR 0016). Each is on the
+  series "reconstruction", on 1 January. Each is on the
   municipality list of a census day, read from the tables that
   `popmap fetch-intercensal` keeps in the repository.
 - Before 1982: the censuses of 1951 to 1981, series "census", each dated on
-  its census day (ADR 0014). They are on the same municipality list as the
+  its census day. They are on the same municipality list as the
   2002-2019 reconstruction, read from the table that `popmap fetch-census`
   keeps in the repository. The 1991 and 2001 censuses are in that table
   too, but on the map 1 January of those years stands for them; the
@@ -24,7 +24,7 @@ Each table's list date is not assumed but found by `match_list_date`, because
 ISTAT is inconsistent about events that take effect on 1 January.
 
 Beside the populations, the adapter reports ISTAT's census and registry
-corrections from the yearly demographic balance (ADR 0036): the
+corrections from the yearly demographic balance: the
 corrections of year Y are dated 1 January Y+1, the observation that ends
 the period they were made in.
 """
@@ -53,7 +53,7 @@ RECONSTRUCTION_LIST_YEAR = 2020  # the reconstruction is on the list of 1 Januar
 ISTAT_LICENCE = "CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), source: ISTAT"
 
 
-# Changes of source or method, SPEC section 5.1. `before` and `after` are
+# Changes of source or method. `before` and `after` are
 # the two years either side.
 SERIES_BREAKS: list[dict[str, object]] = [
     {
@@ -126,7 +126,7 @@ class IstatAdapter:
         A UTS gets a NUTS 3 code (a region a NUTS 2 code) only when the two
         cover the same municipalities, so the code can stand for the unit.
         Otherwise it is empty: the 8 Sardinian UTS of 2026 do not match NUTS
-        2024 (ADR 0001), and Trentino-Alto Adige is two NUTS 2 regions.
+        2024, and Trentino-Alto Adige is two NUTS 2 regions.
         """
         municipalities = self._layer("municipalities").drop(columns="geometry")
         nuts = self._read(step3.REFERENCE_MUNICIPALITIES).set_index("code")[["nuts2", "nuts3"]]
@@ -223,7 +223,7 @@ class IstatAdapter:
         return pd.concat(frames, ignore_index=True)[OBSERVATION_COLUMNS]
 
     def census_observations(self, before: int | None = None) -> pd.DataFrame:
-        """The census years as observations dated on each census day (ADR 0014).
+        """The census years as observations dated on each census day.
 
         Only years before `before`, if given: the map uses the censuses
         before the yearly figures start, the validation step all of them.
@@ -244,7 +244,7 @@ class IstatAdapter:
         """One intercensal reconstruction (1982-1991 or 1992-2001) as 1 January observations.
 
         Its municipalities must be exactly those in force at the end of the
-        period's list date (ADR 0016); anything else means the table is not
+        period's list date; anything else means the table is not
         on the list it is said to be on, and the crosswalk would misplace people.
         """
         table = intercensal.read_period(period, self.intercensal_dir)
@@ -300,7 +300,7 @@ class IstatAdapter:
         """The years in both the reconstruction and POSAS, from both, on reference municipalities.
 
         Columns: `ref_code`, `year`, `reconstruction`, `posas`. For the
-        validation step's per-municipality join check (SPEC section 5.1).
+        validation step's per-municipality join check.
         """
         posas = self._read(step1.POSAS_TABLE)
         reconstruction = self._read(step1.RECONSTRUCTION_TABLE)

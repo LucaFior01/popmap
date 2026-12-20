@@ -3,7 +3,7 @@ import en from "../i18n/en.json";
 import it_ from "../i18n/it.json";
 import { STORIES, currentStory, inFit, insideFit } from "./stories";
 
-describe("stories (ADR 0037)", () => {
+describe("stories", () => {
   it("each has a period that runs forwards and a title and line in both languages", () => {
     for (const story of STORIES) {
       expect(story.base).toBeLessThan(story.comparison);

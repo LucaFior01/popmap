@@ -1,8 +1,8 @@
 """The downloads section of `manifest.json`, and spotting what changed since the last run.
 
-The manifest (SPEC section 7) is published with the site and lists, among
+The manifest is published with the site and lists, among
 other things, every file the pipeline downloaded: URL, retrieval time, size
-and SHA-256 checksum (ADR 0002, requirement 2). The scheduled run compares
+and SHA-256 checksum. The scheduled run compares
 this run's downloads with the last published manifest (requirement 3): a
 URL not seen before is a new file (typically a new year), and a known URL
 with a different checksum is a revision. Either one means a rebuild and a

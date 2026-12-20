@@ -1,4 +1,4 @@
-"""The flow-based cartogram of Gastner, Seguy and More (2018), on a grid (ADR 0028).
+"""The flow-based cartogram of Gastner, Seguy and More (2018), on a grid.
 
 The idea, in one paragraph. Spread each unit's population evenly over its
 area: that gives a population density on a grid of square cells. Now let

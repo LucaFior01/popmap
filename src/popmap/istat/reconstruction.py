@@ -3,7 +3,7 @@
 After the 2011 and 2018-2019 censuses ISTAT revised the yearly municipal
 population back to 2002, so that the series joins the permanent census
 without a jump. The result is published as one zip with one CSV per
-municipality (ADR 0007). Layout, identical in all 7,914 files (checked 4
+municipality. Layout, identical in all 7,914 files (checked 4
 December 2026):
 
     line 1   "Popolazione per età, vista per singola area - Comune: 001001 - Agliè"
@@ -20,11 +20,11 @@ December 2026):
 Only the first block (all citizens, both sexes) is read. Its age rows are
 checked against its `Totale` row.
 
-All files use one municipality list, not each year's own list (ADR 0002):
+All files use one municipality list, not each year's own list:
 Mappano, created in 2017, has a file with zeros before then. That list is
 exactly the 1 January 2020 one: its 7,914 codes are the same set as in the
 POSAS 2020 file (checked on the first full run, 4 December 2026). The
-crosswalk (ADR 0005) therefore maps all reconstruction years from the
+crosswalk therefore maps all reconstruction years from the
 1 January 2020 list to the reference geography in one go.
 
 Its 2019 national total (59,816,673) equals the POSAS 2019 total, although

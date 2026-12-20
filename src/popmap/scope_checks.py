@@ -16,7 +16,7 @@ from popmap.validate import CheckResult, ValidationError, json_records
 
 
 def levels_add_up(table: pd.DataFrame, units: pd.DataFrame, levels: list[str]) -> CheckResult:
-    """Every unit with a figure equals the sum of its children, every year (SPEC section 9)."""
+    """Every unit with a figure equals the sum of its children, every year."""
     parents = units.set_index(["level", "code"])["parent_code"]
     problems: list[dict[str, Any]] = []
     for child, parent in zip(levels, levels[1:], strict=False):

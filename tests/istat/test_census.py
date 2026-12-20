@@ -1,4 +1,4 @@
-"""Tests for the census series 1951-2001 (ADR 0014).
+"""Tests for the census series 1951-2001.
 
 The fixture is a real SDMX-CSV response (10 December 2026) for Valsamoggia
 (037061, created in 2014 from five municipalities, yet with a 1951 figure:

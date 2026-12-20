@@ -1,4 +1,4 @@
-"""Tests for the crosswalk, on real SITUAS events chosen to cover every case (ADR 0005).
+"""Tests for the crosswalk, on real SITUAS events chosen to cover every case.
 
 The excerpt holds the whole history of a few municipalities:
 
