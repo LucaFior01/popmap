@@ -1,8 +1,8 @@
-// The colour legend (SPEC section 8.2, ADR 0030): a bar drawn to scale, so
+// The colour legend: a bar drawn to scale, so
 // that with a lopsided scale "no change" sits off-centre and the short side
 // looks short; ticks at round values; ≤ and ≥ at ends that outliers pass;
 // a marker at the value of the unit under the pointer; and a hatched swatch
-// for "no data". Density is sequential on a log axis (ADR 0039): the bar is
+// for "no data". Density is sequential on a log axis: the bar is
 // drawn in logarithms of the value, with ticks at 1, 2, 5, 10, 20, 50, ….
 
 import { scaleLinear } from "d3-scale";
@@ -26,12 +26,12 @@ export interface LegendOptions {
   scale: ColourScale;
   metric: ColourMetric;
   relative: boolean;
-  reference: ReferenceName; // what "relative to" compares with (ADR 0040)
+  reference: ReferenceName; // what "relative to" compares with
   lang: Language;
   base: number; // the base year, named in the index's title: "Index (2000 = 100)"
   comparison: number; // the comparison year, named in density's title: "People per km², 2023"
   beyond: { low: boolean; high: boolean }; // some values lie beyond that end of the domain
-  breaks?: boolean; // some unit is dotted for a series break in the period (ADR 0035)
+  breaks?: boolean; // some unit is dotted for a series break in the period
 }
 
 /** Where a value sits along the bar, from 0 to 100 (%): in value, or in its logarithm on a log scale. */

@@ -1,4 +1,4 @@
-// Interface strings and number formats in English and Italian (SPEC section 8.5).
+// Interface strings and number formats in English and Italian.
 // The strings live in site/i18n/<lang>.json; a test checks both files have the same keys.
 
 import en from "../i18n/en.json";
@@ -57,7 +57,7 @@ export function formatPercent(lang: Language, value: number, digits = 2): string
 /**
  * "1 January 2026" or "1° gennaio 2026", followed by "(estimate)" or
  * "(projection)" when the figure carries that flag. When `refDate`, the
- * observation's exact date, is not 1 January (a census day, ADR 0015), the
+ * observation's exact date, is not 1 January (a census day), the
  * label gives that date instead: "4 November 1951", "4 novembre 1951".
  */
 export function dateLabel(lang: Language, year: number, flags: string[] = [], refDate?: string): string {

@@ -1,10 +1,10 @@
 """Polite, patient HTTP access to the statistical offices.
 
 ISTAT blocks an IP address for one to two days when its SDMX service gets
-more than 5 requests a minute (SPEC section 2), and its other hosts publish
+more than 5 requests a minute, and its other hosts publish
 no limit at all. So every request to ISTAT goes through one `ThrottledClient`,
-which waits at least `min_interval_s` between requests (15 seconds, SPEC
-section 7), retries server errors with growing pauses, and stops at once on
+which waits at least `min_interval_s` between requests (15 seconds),
+retries server errors with growing pauses, and stops at once on
 HTTP 429: retrying a rate-limit refusal is how an IP gets blocked.
 """
 
@@ -24,7 +24,7 @@ class SourceUnavailableError(RuntimeError):
     """A source refused the request or kept failing.
 
     The pipeline catches this at the top, keeps the last good data and fails
-    the run with this message (SPEC section 7), so the message must say what
+    the run with this message, so the message must say what
     to do next.
     """
 

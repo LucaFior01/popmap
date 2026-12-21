@@ -1,7 +1,7 @@
 """Command-line entry point: `uv run popmap <command>`.
 
-Each step of the Italy pipeline (SPEC section 7) has a subcommand. `build`
-runs every step of every scope (ADR 0020), from a clean checkout to the
+Each step of the Italy pipeline has a subcommand. `build`
+runs every step of every scope, from a clean checkout to the
 files in `site/data/<scope>/`; `build --scope world` runs one scope. The
 World and Europe scopes have few, fast steps, so they have no subcommands
 of their own. Paths are relative to the directory the command is run from,
@@ -50,7 +50,7 @@ from popmap.world.natural_earth import NaturalEarthFormatError
 from popmap.world.validate import validate_world
 from popmap.world.wpp import WppFormatError
 
-SCOPES = ["italy", "europe", "world"]  # ADR 0020
+SCOPES = ["italy", "europe", "world"]
 RAW_DIR = Path("data/raw")  # shared by every scope: files are keyed by checksum
 INTERIM_ROOT = Path("data/interim")
 SITE_DATA_ROOT = Path("site/data")
@@ -118,7 +118,7 @@ def report_changes(records: list[DownloadRecord], owned: Callable[[str], bool]) 
 
 
 def is_release_file(url: str) -> bool:
-    """A file whose change is a new release (SPEC section 7): population or boundaries.
+    """A file whose change is a new release: population or boundaries.
 
     For Italy, ISTAT's bulk population files and boundary file; SITUAS
     reports and the Eurostat validation table are left out, since they
@@ -225,7 +225,7 @@ def run_export() -> int:
 
 
 def run_fetch_census() -> int:
-    """Download the census series 1951-2001 once and keep it in the repository (ADR 0014)."""
+    """Download the census series 1951-2001 once and keep it in the repository."""
     table = fetch_census(ThrottledClient())
     totals = table.groupby("year")["population"].sum()
     for year, total in totals.items():
@@ -235,7 +235,7 @@ def run_fetch_census() -> int:
 
 
 def run_fetch_intercensal() -> int:
-    """Download the yearly reconstructions 1982-2001 once and keep them (ADR 0016)."""
+    """Download the yearly reconstructions 1982-2001 once and keep them."""
     tables = fetch_intercensal(ThrottledClient())
     for period, table in tables.items():
         totals = table.groupby("year")["population"].sum()
@@ -298,14 +298,14 @@ BUILDS: dict[str, Callable[[], None]] = {
 
 
 def run_areas() -> int:
-    """Write every scope's unit areas for the density measure (ADR 0039)."""
+    """Write every scope's unit areas for the density measure."""
     for scope, path in write_areas(SITE_DATA_ROOT, RAW_DIR).items():
         print(f"{scope}: {path} ({path.stat().st_size:,} bytes)")
     return 0
 
 
 def run_cartograms(scopes: list[str]) -> int:
-    """Compute the contiguous cartograms of each scope from its published files (ADR 0028)."""
+    """Compute the contiguous cartograms of each scope from its published files."""
     for scope in scopes:
         print(f"== cartograms of {scope}", flush=True)
         for path in build_cartograms(scope, SITE_DATA_ROOT / scope):
@@ -326,7 +326,7 @@ def run_build(scopes: list[str]) -> int:
     return 0
 
 
-# name -> (function, help); in pipeline order (SPEC section 7).
+# name -> (function, help); in pipeline order.
 COMMANDS: dict[str, tuple[Callable[[], int], str]] = {
     "fetch-population": (
         run_fetch_population,
@@ -372,7 +372,7 @@ def main(argv: list[str] | None = None) -> int:
         help="list new or revised source files since an earlier site/data/ (exit 3 if none)",
     )
     changes.add_argument("previous", type=Path, help="a copy of site/data/ from the last release")
-    # Not part of `build`: the census table is downloaded once and committed (ADR 0014).
+    # Not part of `build`: the census table is downloaded once and committed.
     commands.add_parser(
         "fetch-census",
         help=f"download the 1951-2001 census series into {CENSUS_DIR}/ (one slow SDMX request)",
@@ -382,7 +382,7 @@ def main(argv: list[str] | None = None) -> int:
         help=f"download the yearly reconstructions 1982-2001 into {INTERCENSAL_DIR}/ "
         "(a 27 MB file and one SDMX request)",
     )
-    # Not part of `build`: areas change only with the geography (ADR 0039).
+    # Not part of `build`: areas change only with the geography.
     commands.add_parser(
         "areas",
         help="write each scope's unit areas (km², for density) from fine boundaries to site/data/",

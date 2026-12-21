@@ -1,6 +1,6 @@
 """Find the population files on ISTAT's demo.istat.it site by reading its pages.
 
-ADR 0002, requirement 1: file addresses are discovered from the links on the
+File addresses are discovered from the links on the
 site's pages, never built from a hard-coded pattern, so that a renamed or
 moved file is found again, and a page we no longer understand stops the run
 with a clear message instead of silently downloading nothing.
@@ -12,15 +12,14 @@ Two pages matter (checked 4 December 2026):
   for one year (`?i=POS&a=<year>`) links that year's all-municipality file,
   whose name ends in `_it_Comuni.zip`.
 - `app/?i=RIC`: the 2002-2019 intercensal reconstruction. It links two
-  all-municipality files with the same numbers; ADR 0007 picks
+  all-municipality files with the same numbers; we use
   `PopolazioneEta-SingolaArea-Comuni.zip`, one small CSV per municipality.
 - `tavole/?t=ricostruzione82`: the 1982-1991 reconstruction (checked
   11 December 2026). It links one zip per province of the time and one,
-  `RICOSTRUZIONE_1982_1991_TUTTO.zip`, with all of them (ADR 0016).
+  `RICOSTRUZIONE_1982_1991_TUTTO.zip`, with all of them.
 
 A third page (checked 11 December 2026) gives the demographic balance that
-separates census and registry corrections from births, deaths and moves
-(ADR 0036):
+separates census and registry corrections from births, deaths and moves:
 
 - `app/?i=P02`: the yearly demographic balance from 2019, with the same
   year drop-down as the POS page. The page for one year links that year's
@@ -138,14 +137,14 @@ def posas_municipal_url(year_html: str, page_url: str, year: int) -> str:
 
 
 def reconstruction_municipal_url(ric_html: str) -> str:
-    """Return the URL of the all-municipality 2002-2019 reconstruction file (ADR 0007)."""
+    """Return the URL of the all-municipality 2002-2019 reconstruction file."""
     return _single_link(
         ric_html, RIC_PAGE_URL, RECONSTRUCTION_MUNICIPAL_FILE, "the municipal reconstruction file"
     )
 
 
 def reconstruction_1982_url(page_html: str) -> str:
-    """Return the URL of the whole-of-Italy 1982-1991 reconstruction file (ADR 0016)."""
+    """Return the URL of the whole-of-Italy 1982-1991 reconstruction file."""
     return _single_link(
         page_html, RIC82_PAGE_URL, RECONSTRUCTION_1982_FILE, "the 1982-1991 reconstruction file"
     )

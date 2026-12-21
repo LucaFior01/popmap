@@ -113,7 +113,7 @@
       },
       {
         "name": "eurostat_provinces",
-        "summary": "0 of 2448 province-years outside Sardinia differ from Eurostat by more than 0.1% (2002-2025), after 44 transfer adjustments (ADR 0010)"
+        "summary": "0 of 2448 province-years outside Sardinia differ from Eurostat by more than 0.1% (2002-2025), after 44 transfer adjustments"
       },
       {
         "name": "eurostat_sardinia",

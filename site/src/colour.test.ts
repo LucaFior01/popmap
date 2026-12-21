@@ -10,13 +10,13 @@ const hex = (css: string): string => {
   return `#${[r, g, b].map((v) => (v ?? 0).toString(16).padStart(2, "0")).join("")}`;
 };
 
-describe("the square-root ramp (ADR 0038)", () => {
+describe("the square-root ramp", () => {
   it("spreads small shares and keeps the ends", () => {
     expect([ramp(0), ramp(0.25), ramp(1), ramp(4)]).toEqual([0, 0.5, 1, 1]);
   });
 });
 
-describe("colour domain (ADR 0030)", () => {
+describe("colour domain", () => {
   it("lets each side reach its own extent", () => {
     // World 1950–2026 in shape: growth to +6.9% a year, decline to -1.4%.
     const values = [-0.014, -0.005, 0.01, 0.018, 0.03, 0.069];
@@ -98,7 +98,7 @@ describe("colour scale", () => {
   });
 });
 
-describe("the density scale (ADR 0039)", () => {
+describe("the density scale", () => {
   it("runs from the 2nd to the 98th percentile, with its middle at the geometric mean", () => {
     const values = Array.from({ length: 100 }, (_, i) => 10 ** (i / 33)); // 1 to ~1,000
     const [low, middle, high] = densityDomain([...values, 50_000, 0.01, Number.NaN, 0]);

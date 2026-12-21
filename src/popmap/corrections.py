@@ -1,4 +1,4 @@
-"""Census and registry corrections on the reference geography, and the breaks they make (ADR 0036).
+"""Census and registry corrections on the reference geography, and the breaks they make.
 
 From 2019 ISTAT's population on 1 January is the previous year's figure
 plus births, deaths and moves, plus an "Aggiustamento statistico": the
@@ -16,9 +16,9 @@ This module does two things with an adapter that reports corrections
 2. `mark_correction_breaks` flags a unit's figure as a `break` when the
    corrections made in the period that ends on it come to at least
    `BREAK_SHARE` of the unit's population at the start of that period: the
-   same mark Eurostat's `b` gets, so the map treats both alike (ADR 0035).
+   same mark Eurostat's `b` gets, so the map treats both alike.
 
-The front end can then show change without the corrections (ADR 0036), from
+The front end can then show change without the corrections, from
 the cumulative corrections that `export` writes for every unit.
 """
 
@@ -28,7 +28,7 @@ from popmap.adapter import CorrectionsSource, GeographyAdapter, join_flags
 from popmap.harmonise import aggregate, to_reference
 
 CORRECTIONS_TABLE = "corrections_harmonised.parquet"
-# A correction of 1% of a unit's population in one year is a break (ADR 0035).
+# A correction of 1% of a unit's population in one year is a break.
 # On the balances of 2019-2024 this marks 14 province-years, 13 of them in 2020.
 BREAK_SHARE = 0.01
 

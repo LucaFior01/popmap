@@ -1,4 +1,4 @@
-"""GISCO's NUTS boundaries: finding the newest NUTS version and reading its shapes (ADR 0022).
+"""GISCO's NUTS boundaries: finding the newest NUTS version and reading its shapes.
 
 GISCO, Eurostat's geographic service, lists its NUTS releases in
 `datasets.json` (one entry per version, such as `nuts-2024`) and, for each

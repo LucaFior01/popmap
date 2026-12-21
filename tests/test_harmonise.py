@@ -1,4 +1,4 @@
-"""Property tests for the source-agnostic harmonisation core (SPEC section 9)."""
+"""Property tests for the source-agnostic harmonisation core."""
 
 import pandas as pd
 import pytest

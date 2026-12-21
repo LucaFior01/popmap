@@ -1,10 +1,10 @@
 """Pipeline step 2: download ISTAT's newest boundary file and read it.
 
-What it does, in order (SPEC section 7, ADR 0004):
+What it does, in order:
 
 1. Read ISTAT's boundaries page and pick the newest generalised 1 January
-   file, `Limiti0101<YYYY>_g.zip`. Its date is the reference geography
-   (ADR 0001): every later step maps the data onto these units.
+   file, `Limiti0101<YYYY>_g.zip`. Its date is the reference geography:
+   every later step maps the data onto these units.
 2. Store the zip in the raw cache under its checksum.
 3. Read the region, UTS and municipality layers, which also checks them
    (projection, codes, areas; see `istat/boundaries.py`).

@@ -1,5 +1,5 @@
 /*
- * The page (ADR 0031): a full-bleed map with floating panels over it.
+ * The page: a full-bleed map with floating panels over it.
  * Everything is scoped under .popmap, and every colour is a custom property
  * of .popmap, so the map can sit inside another page and the canvas reads
  * its colours from here (main.ts, readPalette).
@@ -204,7 +204,7 @@ body { margin: 0; background: #f4f0e8; }
 }
 .chip:hover { background: var(--panel-solid); }
 
-/* The legend: a bar drawn to scale, so "no change" may sit off-centre (ADR 0030). */
+/* The legend: a bar drawn to scale, so "no change" may sit off-centre. */
 .legend { width: 100%; padding: 14px 16px 12px; }
 .legend-title { margin: 0 0 10px; font-size: 12.5px; font-weight: 650; }
 .legend-bar { position: relative; height: 10px; border-radius: 5px; }
@@ -321,7 +321,7 @@ body { margin: 0; background: #f4f0e8; }
 .play svg { width: 18px; height: 18px; fill: currentColor; }
 .play .icon-pause, .play[aria-pressed="true"] .icon-play { display: none; }
 .play[aria-pressed="true"] .icon-pause { display: block; }
-/* The period timeline (ADR 0037): built by timeline.ts. */
+/* The period timeline: built by timeline.ts. */
 .timeline { width: clamp(240px, 30vw, 440px); padding: 22px 8px 0; }
 .tl-track { position: relative; height: 4px; border-radius: 2px; background: var(--line); cursor: pointer; touch-action: none; }
 .tl-track::before { content: ""; position: absolute; inset: -12px -8px; } /* a taller target for the pointer */
@@ -364,7 +364,7 @@ body { margin: 0; background: #f4f0e8; }
 .tl-ticks { position: relative; height: 14px; margin-top: 7px; font-size: 10px; color: var(--faint); font-variant-numeric: tabular-nums; }
 .tl-tick { position: absolute; transform: translateX(-50%); }
 
-/* Stories (ADR 0037) */
+/* Stories */
 .stories { position: relative; }
 .stories-button { display: flex; align-items: center; gap: 4px; }
 .stories-button svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; }

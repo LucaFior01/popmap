@@ -1,4 +1,4 @@
-"""Find, read and check ISTAT's administrative boundary files (ADR 0004).
+"""Find, read and check ISTAT's administrative boundary files.
 
 ISTAT publishes "Confini delle unità amministrative a fini statistici" as one
 zip per 1 January, linked from a single page on istat.it. The generalised
@@ -6,14 +6,14 @@ version (`Limiti0101<YYYY>_g.zip`) holds four shapefiles: municipalities
 (`Com...`), supra-municipal units (`ProvCM...`), regions (`Reg...`) and
 macro-areas (`RipGeo...`, not used).
 
-Facts from ADR 0004 that this module relies on and checks:
+Facts about ISTAT's boundary files that this module relies on and checks:
 
 - The coordinates are UTM zone 32N (EPSG:32632), even though the file names
   end in `_WGS84` (the datum). The reader asserts the projection rather than
   trusting the name.
 - Text in the attribute tables is UTF-8, but nothing in the zip says so, so
   a reader left to guess would garble "Agliè". The encoding is always given.
-- The newest file fixes the reference geography (ADR 0001): its date is the
+- The newest file fixes the reference geography: its date is the
   `version` in every unit identifier.
 """
 
@@ -35,7 +35,7 @@ BOUNDARIES_PAGE_URL = (
 )
 GENERALISED_FILE = re.compile(r"Limiti0101(\d{4})_g\.zip$")
 EXPECTED_CRS = pyproj.CRS.from_epsg(32632)
-AREA_TOLERANCE = 0.002  # 0.2%: ADR 0004 as amended by ADR 0009
+AREA_TOLERANCE = 0.002  # 0.2%
 
 
 class BoundaryError(ValueError):
@@ -45,7 +45,7 @@ class BoundaryError(ValueError):
 def newest_generalised_url(page_html: str) -> tuple[int, str]:
     """Return the year and absolute URL of the newest `Limiti0101YYYY_g.zip` on the page.
 
-    Years without a 1 January file (2011, ADR 0004) are simply absent; the
+    Years without a 1 January file (2011) are simply absent; the
     code never assumes one file per year.
     """
     found: dict[int, str] = {}
@@ -81,7 +81,7 @@ class Boundaries:
 
     @property
     def reference_date(self) -> str:
-        """The reference version of the geography (ADR 0001), for example "2026-01-01"."""
+        """The reference version of the geography, for example "2026-01-01"."""
         return f"{self.year}-01-01"
 
 
@@ -143,9 +143,9 @@ def _code_column(values: pd.Series, width: int) -> pd.Series:
 def check_boundaries(boundaries: Boundaries) -> None:
     """Check that the three layers fit together, raising `BoundaryError` if not.
 
-    ADR 0004: dissolving the municipalities by `COD_UTS` must give the same
+    Dissolving the municipalities by `COD_UTS` must give the same
     set of codes as the province layer, with areas equal within
-    `AREA_TOLERANCE` (0.2%, ADR 0009). The
+    `AREA_TOLERANCE` (0.2%). The
     same is checked for regions. Codes must be unique within each layer.
     """
     for name, frame, key in [

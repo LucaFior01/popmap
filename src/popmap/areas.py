@@ -1,6 +1,6 @@
-"""Pipeline step `areas`: each map unit's area in km², for the density measure (ADR 0039).
+"""Pipeline step `areas`: each map unit's area in km², for the density measure.
 
-The shapes the site draws are simplified (ADR 0011), and the Europe shapes
+The shapes the site draws are simplified, and the Europe shapes
 are GISCO's 1:20 million ones: measured on them, Paris comes out at 50 km²
 instead of 105, and Monaco at 12 instead of 2. So areas come from finer
 sources, one per scope, and are written to `site/data/<scope>/areas.json`:

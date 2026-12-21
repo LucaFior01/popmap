@@ -1,23 +1,23 @@
-"""Pipeline step 4: put every year's population on the reference geography (SPEC section 7).
+"""Pipeline step 4: put every year's population on the reference geography.
 
-The core is source-agnostic: it only sees what a `GeographyAdapter` returns
-(SPEC section 4.3), and works the same for every scope (ADR 0020).
+The core is source-agnostic: it only sees what a `GeographyAdapter` returns,
+and works the same for every scope.
 
 1. `to_reference`: each observation is matched to the crosswalk row of its
    code that was in force on its `list_date`, multiplied by the weight and
    summed by reference unit and date. Two properties are checked on
-   every run and fail it if broken (SPEC section 9): every observation is
+   every run and fail it if broken: every observation is
    mapped exactly once with weights summing to 1, and the total of
    every date is the same before and after.
 2. `aggregate`: reference units are summed up the hierarchy given by
    `units()`, one level at a time, in the order of the adapter's `levels`
    (for Italy: municipality, province, region, country). A parent gets a
    figure only in the years when all its children have one: Eurostat has a
-   few gaps (ADR 0022), and a sum of some children would look like a fall.
+   few gaps, and a sum of some children would look like a fall.
 
 The output, `population_harmonised.parquet` in the scope's interim folder,
-has one row per unit and date: `unit_id` (`<scheme>:<version>:<level>:<code>`,
-ADR 0001), `level`, `code`, `ref_date`, `year`, `population`, `concept`,
+has one row per unit and date: `unit_id` (`<scheme>:<version>:<level>:<code>`),
+`level`, `code`, `ref_date`, `year`, `population`, `concept`,
 `flags`, `series`.
 """
 
@@ -171,8 +171,8 @@ def harmonise_adapter(adapter: GeographyAdapter) -> pd.DataFrame:
 def harmonise(adapter: GeographyAdapter, interim_dir: Path) -> pd.DataFrame:
     """Run the step and write its table to `interim_dir`.
 
-    For an adapter that reports census and registry corrections (ISTAT,
-    ADR 0036), they are harmonised too and written beside the table, and
+    For an adapter that reports census and registry corrections (ISTAT),
+    they are harmonised too and written beside the table, and
     figures that follow large corrections are flagged as breaks.
     """
     # Imported here: corrections.py builds on this module's functions.

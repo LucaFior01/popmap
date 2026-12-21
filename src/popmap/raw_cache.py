@@ -1,11 +1,11 @@
 """Store downloaded files under their SHA-256 checksum, and describe each download.
 
-ADR 0002 requires a checksum for every downloaded file in the manifest, and a
+The pipeline requires a checksum for every downloaded file in the manifest, and a
 raw cache keyed by the same checksum. Keying by content rather than by name
 means an unchanged file is stored once however often it is downloaded, and a
 revised file (same name, new content) can never be mistaken for the old one.
 
-Files live in `data/raw/`, which is gitignored (SPEC section 3).
+Files live in `data/raw/`, which is gitignored.
 """
 
 import hashlib
@@ -17,7 +17,7 @@ from urllib.parse import urlparse
 
 @dataclass(frozen=True)
 class DownloadRecord:
-    """What the manifest records about one downloaded file (ADR 0002, requirement 2)."""
+    """What the manifest records about one downloaded file."""
 
     url: str
     retrieved_at: str  # ISO 8601, UTC, to the second

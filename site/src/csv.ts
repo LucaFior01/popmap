@@ -1,10 +1,10 @@
-// The CSV download of the figures on screen (SPEC section 8.6): one row per
-// unit of every layer drawn at the current zoom (ADR 0029), for the current
+// The CSV download of the figures on screen: one row per
+// unit of every layer drawn at the current zoom, for the current
 // base and comparison years. Units without a figure in one of the years
 // have empty cells. The measures are the published figures' change; the
-// last column gives ISTAT's census and registry corrections in the period
-// (ADR 0036), 0 for sources that report none, so a reader can take them out.
-// The unit's area and its density in the comparison year follow (ADR 0039).
+// last column gives ISTAT's census and registry corrections in the period,
+// 0 for sources that report none, so a reader can take them out.
+// The unit's area and its density in the comparison year follow.
 
 import { t } from "./i18n";
 import { annualisedRate, density, index, metricValue, percentChange, relativeIndex } from "./metrics";

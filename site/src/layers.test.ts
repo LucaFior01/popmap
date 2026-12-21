@@ -13,7 +13,7 @@ import {
 const byId = (id: string): LayerSpec => LAYERS.find((l) => l.id === id) as LayerSpec;
 const all = () => true;
 
-describe("detail layers (ADR 0029)", () => {
+describe("detail layers", () => {
   it("always shows the world and fades the others in with the zoom", () => {
     expect(tierOpacity(0, 10)).toBe(1);
     expect(tierOpacity(1, TIER_FADE[1][0])).toBe(0);

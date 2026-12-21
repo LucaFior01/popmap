@@ -1,4 +1,4 @@
-"""Census populations 1951-2001 on today's municipalities (ADR 0014).
+"""Census populations 1951-2001 on today's municipalities.
 
 ISTAT's SDMX dataflow `DF_DCSS_POPRES_SERIES_TV_1` ("Resident population -
 time series") gives the resident population of every municipality at each
@@ -8,13 +8,13 @@ figure. The pipeline maps that list onto the reference geography with the
 same crosswalk as the 2002-2019 reconstruction.
 
 Census figures do not change, and the SDMX service is slow and sometimes
-does not answer (ADR 0008), so the table is downloaded once, by
+does not answer, so the table is downloaded once, by
 `popmap fetch-census`, and kept in the repository as a small CSV
 (`data/census/istat_census.csv`), with a JSON file saying where and when
 it came from. `popmap build` reads the CSV and never calls SDMX for it.
 
 Only census years before 2002 are kept: from 1 January 2002 the map uses
-the annual series (SPEC section 5.1), and the 2011 census would sit next
+the annual series, and the 2011 census would sit next
 to 1 January 2011 on the slider.
 """
 
@@ -49,7 +49,7 @@ CENSUS_DATES = {
 }
 
 # Municipalities that ISTAT gives no figure in early censuses because they
-# did not exist yet (ADR 0014). They get 0: ISTAT's national figure for
+# did not exist yet. They get 0: ISTAT's national figure for
 # those years already adds up without them (checked on every download), so
 # 0 moves nobody, and their province still gets a total.
 EMPTY_BEFORE_CREATION = {
@@ -63,7 +63,7 @@ CENSUS_SOURCE = "istat_census_source.json"
 
 
 class CensusFormatError(ValueError):
-    """The census response or file does not look as ADR 0014 describes it."""
+    """The census response or file does not look as expected."""
 
 
 def census_url() -> str:
@@ -178,7 +178,7 @@ def fetch_census(client: ThrottledClient, folder: Path = CENSUS_DIR) -> pd.DataF
     """Download the census series once, check it and write it to `folder` (`popmap fetch-census`).
 
     One SDMX request; ISTAT took about 2.5 minutes to answer it on
-    10 December 2026. One attempt only, like the cross-check (ADR 0008).
+    10 December 2026. One attempt only, like the cross-check.
     """
     url = census_url()
     response = client.get(url, headers={"Accept": SDMX_CSV}, max_attempts=1)

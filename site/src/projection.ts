@@ -1,6 +1,6 @@
-// The adaptive projection of the one continuous map (ADR 0029).
+// The adaptive projection of the one continuous map.
 //
-// At the full world the map is Equal Earth (ADR 0023). Zooming in, it turns
+// At the full world the map is Equal Earth. Zooming in, it turns
 // into a Lambert azimuthal equal-area projection centred on whatever is in
 // the middle of the screen: from a continent inwards that is what the map
 // is drawn in. In between, the two are blended point by point, with a

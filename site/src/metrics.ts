@@ -1,4 +1,4 @@
-// The map's metrics (SPEC section 6). The same formulas live in Python in
+// The map's metrics. The same formulas live in Python in
 // src/popmap/metrics.py; both are tested against tests/fixtures/metrics_cases.json.
 //
 // For base year b and comparison year t, with populations pBase and pComparison:
@@ -9,7 +9,7 @@
 //   relative index   = unit index / national index × 100
 //
 // For the annualised rate, b and t are points in time in years, from each
-// figure's exact reference date (decimalYear, ADR 0015): a census on
+// figure's exact reference date (decimalYear): a census on
 // 4 November 1951 is 1951.84. Breaks use the year labels instead.
 
 export type MetricName = "index" | "percent" | "absolute" | "rate";
@@ -19,8 +19,8 @@ export type ChangeMetric = Exclude<MetricName, "absolute">;
 
 /**
  * The measures that can colour the map: a change, or the population density
- * in the comparison year (ADR 0039). Absolute change cannot: one colour
- * scale for China and for a province would say nothing (ADR 0030). It is
+ * in the comparison year. Absolute change cannot: one colour
+ * scale for China and for a province would say nothing. It is
  * still shown in the card and the CSV.
  */
 export type ColourMetric = ChangeMetric | "density";
@@ -94,7 +94,7 @@ export function spansBreak(base: number, comparison: number, breaks: SeriesBreak
  * Italy's growth factor, so every metric measures change beyond Italy's own:
  * the index becomes the relative index, the absolute change counts people
  * above or below what Italy's growth would give, and the rate becomes
- * (1 + unit rate) / (1 + Italy's rate) − 1. ADR 0013.
+ * (1 + unit rate) / (1 + Italy's rate) − 1.
  */
 export function metricValue(
   metric: MetricName,
@@ -123,7 +123,7 @@ export function noChange(metric: MetricName): number {
 }
 
 /**
- * The smallest reach of either side of the colour scale (ADR 0030), so a
+ * The smallest reach of either side of the colour scale, so a
  * side with only tiny changes is not painted in its deepest colour: 0.1% a
  * year, 1% or 1 index point.
  */

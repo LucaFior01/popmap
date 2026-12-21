@@ -1,4 +1,4 @@
-"""The map's metrics, in Python, for testing (SPEC section 6).
+"""The map's metrics, in Python, for testing.
 
 The front end computes the same metrics in TypeScript (`site/src/metrics.ts`)
 from the exported population table. Both are tested against the same cases
@@ -16,7 +16,7 @@ t may be earlier than b; every formula stays defined (the annualised rate
 then has a negative exponent, which still compounds back to the index).
 
 For the annualised rate, b and t are points in time measured in years,
-from each figure's exact reference date (`decimal_year`, ADR 0015): a
+from each figure's exact reference date (`decimal_year`): a
 census on 4 November 1951 is 1951.84, so 1951 to 2002 is 50.16 years, not
 51. For figures on 1 January the result is the same as with whole years.
 """

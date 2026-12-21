@@ -1,4 +1,4 @@
-"""The UN's World Population Prospects: finding and reading its files (ADR 0021).
+"""The UN's World Population Prospects: finding and reading its files.
 
 WPP's download page is built in the browser from one JSON file,
 `downloads.json`, which lists every file with its path. Reading that list

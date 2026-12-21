@@ -4,7 +4,7 @@ import { decadeTicks, playPace, fractionOf, slidePeriod, stepYear, yearAtFractio
 const ALL = Array.from({ length: 77 }, (_, i) => 1950 + i); // 1950–2026
 const GAPPY = [1951, 1961, 1971, 2002, 2003, 2004];
 
-describe("the period timeline (ADR 0037)", () => {
+describe("the period timeline", () => {
   it("places years by their value, so gaps in the data show as gaps", () => {
     expect(fractionOf(ALL, 1950)).toBe(0);
     expect(fractionOf(ALL, 2026)).toBe(1);

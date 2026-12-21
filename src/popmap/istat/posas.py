@@ -1,7 +1,7 @@
 """Read ISTAT's yearly POSAS file: resident population on 1 January by municipality.
 
 POSAS ("popolazione per sesso, età e stato civile") is published from 2019 on,
-one zip per year (ADR 0002). Layout of the CSV inside, checked on every file
+one zip per year. Layout of the CSV inside, checked on every file
 from 2019 to 2026:
 
 - UTF-8 with a byte-order mark, semicolon-separated, codes and names quoted.

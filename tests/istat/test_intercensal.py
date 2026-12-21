@@ -1,4 +1,4 @@
-"""Tests for the yearly reconstructions 1982-2001 (ADR 0016).
+"""Tests for the yearly reconstructions 1982-2001.
 
 Fixtures are real excerpts, taken 11 December 2026:
 

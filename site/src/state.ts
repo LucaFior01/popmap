@@ -1,18 +1,18 @@
-// Everything the user can set, and its encoding in the URL query string
-// (SPEC section 8.1), so that any view can be shared as a link.
+// Everything the user can set, and its encoding in the URL query string,
+// so that any view can be shared as a link.
 //
-// Since ADR 0029 there is one map, so the state holds no scope or level:
+// There is one map, so the state holds no scope or level:
 // the view (place and zoom) decides what detail is drawn. `focus` names
 // World, Europe or Italy: where a link without a view opens, and which
-// dataset the population cartogram shows (ADR 0028).
+// dataset the population cartogram shows.
 
 import type { ColourMetric } from "./metrics";
 import type { GeoView } from "./projection";
 import { SCOPES, type Scope } from "./scope";
 import { FIT_IDS, type FitId } from "./stories";
 
-// "population" is the contiguous cartogram whose areas are populations
-// (ADR 0028). The non-contiguous "cartogram" of ADR 0012 was removed (ADR 0032).
+// "population" is the contiguous cartogram whose areas are populations.
+// The earlier non-contiguous "cartogram" was removed.
 export type MapType = "choropleth" | "population";
 export type ScaleType = "continuous" | "classed";
 export type Language = "en" | "it";
@@ -23,12 +23,12 @@ export interface AppState {
   map: MapType;
   metric: ColourMetric;
   relative: boolean;
-  corrections: boolean; // leave ISTAT's census and registry corrections out of the change (ADR 0036)
+  corrections: boolean; // leave ISTAT's census and registry corrections out of the change
   scale: ScaleType;
   lang: Language;
   focus: Scope;
   view: GeoView | null; // null: fitted to `focus`
-  fit: FitId | null; // the region a story fitted the colours to; null: the whole map (ADR 0037)
+  fit: FitId | null; // the region a story fitted the colours to; null: the whole map
 }
 
 const MAPS: readonly MapType[] = ["choropleth", "population"];
@@ -36,12 +36,12 @@ const METRICS: readonly ColourMetric[] = ["rate", "percent", "index", "density"]
 const SCALES: readonly ScaleType[] = ["continuous", "classed"];
 const LANGUAGES: readonly Language[] = ["en", "it"];
 
-/** The period a first visit shows: the longest one every layer has (ADR 0029). */
+/** The period a first visit shows: the longest one every layer has. */
 export const DEFAULT_PERIOD: [number, number] = [2014, 2025];
 
 /**
  * A link made while the change cartogram existed (`map=cartogram`) opens the
- * population cartogram, the nearest map still on offer (ADR 0032).
+ * population cartogram, the nearest map still on offer.
  */
 function legacyMap(value: string | null): string | null {
   return value === "cartogram" ? "population" : value;
@@ -110,10 +110,10 @@ function year(value: string | null, years: readonly number[], fallback: number):
  * Read a state from a query string. Anything missing or invalid (a year
  * with no data, the absolute measure that no longer colours the map, a
  * mangled view) falls back to `defaults`, so an old or edited link still
- * opens a sensible view. Links from before ADR 0029 named a map with
+ * opens a sensible view. Links from before the maps were merged named a map with
  * `scope=`: they open on that place. Links from before the timeline could
  * have the comparison year before the base year: the years are swapped,
- * since the start can no longer be after the end (ADR 0037).
+ * since the start can no longer be after the end.
  */
 export function decodeState(query: string, years: readonly number[], defaults: AppState): AppState {
   const params = new URLSearchParams(query);

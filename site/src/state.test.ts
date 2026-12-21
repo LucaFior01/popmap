@@ -17,7 +17,7 @@ describe("URL state", () => {
     expect(decodeState(encodeState(state), YEARS, DEFAULTS)).toEqual(state);
   });
 
-  it("opens a link to the removed change cartogram as the population cartogram (ADR 0032)", () => {
+  it("opens a link to the removed change cartogram as the population cartogram", () => {
     expect(decodeState("map=cartogram", YEARS, DEFAULTS).map).toBe("population");
   });
 
@@ -30,7 +30,7 @@ describe("URL state", () => {
     expect([old.focus, old.view, old.base, old.comparison]).toEqual(["italy", null, 2002, 2026]);
   });
 
-  it("swaps the years of a link that compared backwards (ADR 0037)", () => {
+  it("swaps the years of a link that compared backwards", () => {
     const old = decodeState("b=2010&t=2003", YEARS, DEFAULTS);
     expect([old.base, old.comparison]).toEqual([2003, 2010]);
   });
