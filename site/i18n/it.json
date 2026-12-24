@@ -165,5 +165,8 @@
   "unit_break_warning_italy": "Gli aggiustamenti statistici dell'ISTAT (censimento e anagrafe) hanno cambiato quest'area dell'1% o più in un anno (nell'anno al 1° gennaio {years}).",
   "break_card_note": "Alcune aree hanno un'interruzione di serie nel periodo: parte della variazione è una revisione del conteggio, non persone. La loro scheda indica gli anni.",
   "break_dots_note": "Le aree puntinate hanno un'interruzione di serie nel periodo: parte della variazione è una revisione del conteggio, non persone.",
-  "legend_break": "interruzione di serie"
+  "legend_break": "interruzione di serie",
+  "notes_hide": "Nascondi le note",
+  "notes_show": "Mostra {count} note",
+  "notes_show_one": "Mostra 1 nota"
 }

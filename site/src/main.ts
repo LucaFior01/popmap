@@ -22,6 +22,7 @@ import { boxesOverlap, fitBox, type Box, panBy, pixelsPerRadian, placeAt, visibl
 import { POPULATION_LEVEL, SCOPES, WIDER_PLACE, type Scope } from "./scope";
 import { type AppState, type Language, type MapType, type ScaleType, decodeState, defaultState, encodeState } from "./state";
 import { FIT_REGIONS, STORIES, currentStory, insideFit, type FitId, type Story } from "./stories";
+import { storeHidden, storedHidden, toggleLabel } from "./notes";
 import { THEME_CHOICES, resolveTheme, storeChoice, storedChoice, watchSystemTheme, type ThemeChoice } from "./theme";
 import { Timeline, playPace } from "./timeline";
 import { colourScaleFor, layerExists, neededFrom, referenceIndex, relativeReference, unitViews, type LayerData, type UnitView } from "./view";
@@ -116,6 +117,7 @@ function start(world: SiteData): void {
   let storyFlight = false; // true while the map flies to a story's region
   let content: Content | null = null;
   let themeChoice: ThemeChoice = storedChoice();
+  let notesHidden = storedHidden();
   let systemDark = watchSystemTheme((dark) => {
     systemDark = dark;
     applyTheme();
@@ -302,8 +304,7 @@ function start(world: SiteData): void {
       }
       const file = cartograms.get(shown);
       const label = (year: number) => dateLabel(lang, year);
-      if (file === undefined) lines.push(t(lang, cartogramError ? "load_error" : "population_loading"));
-      else {
+      if (file !== undefined) {
         lines.push(t(lang, "population_note", { base: label(base), comparison: label(comparison) }));
         if (file.left_out.length > 0) lines.push(t(lang, "population_left_out", { count: file.left_out.length }));
       }
@@ -311,14 +312,35 @@ function start(world: SiteData): void {
     return [...new Set(lines)];
   }
 
+  /** What the page is waiting for. Unlike the notes, it cannot be hidden. */
+  function status(): string {
+    if (state.map !== "population" || cartograms.has(cartogramPlace())) return "";
+    return t(state.lang, cartogramError ? "load_error" : "population_loading");
+  }
+
   function showNotes(): void {
+    const waiting = byId("status");
+    waiting.textContent = status();
+    waiting.hidden = waiting.textContent === "";
+    const lines = notes();
+    const toggle = byId("notes-toggle");
+    toggle.hidden = lines.length === 0;
+    toggle.textContent = toggleLabel(state.lang, notesHidden, lines.length);
+    toggle.setAttribute("aria-expanded", String(!notesHidden));
     byId("notes").replaceChildren(
-      ...notes().map((line) => {
+      ...(notesHidden ? [] : lines).map((line) => {
         const p = document.createElement("p");
         p.textContent = line;
         return p;
       }),
     );
+  }
+
+  function toggleNotes(): void {
+    notesHidden = !notesHidden;
+    storeHidden(notesHidden);
+    showNotes();
+    showCard();
   }
 
   function pin(key: string | null): void {
@@ -362,6 +384,11 @@ function start(world: SiteData): void {
       reference: reference()?.name ?? "world",
       referenceIndex: referenceIndex(reference(), state),
       colour,
+      notesHidden,
+      onToggleNotes: () => {
+        toggleNotes();
+        card.querySelector<HTMLElement>(".notes-toggle")?.focus({ preventScroll: true });
+      },
     });
     if (pinned !== null) {
       const unpin = document.createElement("button");
@@ -612,6 +639,7 @@ function start(world: SiteData): void {
     }
   });
 
+  byId("notes-toggle").addEventListener("click", toggleNotes);
   byId("zoom-in").addEventListener("click", () => canvas.zoomBy(2));
   byId("zoom-out").addEventListener("click", () => canvas.zoomBy(0.5));
   byId("zoom-reset").addEventListener("click", () => {

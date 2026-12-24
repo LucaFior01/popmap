@@ -23,7 +23,11 @@
           <span class="places-sep" aria-hidden="true">›</span>
           <button type="button" data-place="italy" data-i18n="scope_italy">Italy</button>
         </nav>
-        <div id="notes" class="notes" aria-live="polite"></div>
+        <div class="notes">
+          <p id="status" aria-live="polite" hidden></p>
+          <button type="button" id="notes-toggle" class="notes-toggle" aria-controls="notes" hidden></button>
+          <div id="notes" aria-live="polite"></div>
+        </div>
         <p id="fit-note" class="fit-note" hidden><span id="fit-text"></span> <button type="button" id="fit-reset" data-i18n="fit_reset">Use the whole map's scale</button></p>
       </header>
 
