@@ -9,6 +9,7 @@ import type { BreakNote } from "./data";
 import { formatMetric } from "./format";
 import { dateLabel, formatInteger, t, type StringKey } from "./i18n";
 import { index, metricValue, relativeIndex, spansBreak, type MetricName } from "./metrics";
+import { toggleLabel } from "./notes";
 import type { AppState } from "./state";
 import { hasBreak, periodPopulations, type ReferenceName, type UnitView } from "./view";
 
@@ -19,6 +20,8 @@ export interface CardContext {
   reference: ReferenceName; // what "relative to" compares with
   referenceIndex: number; // its index over the period
   colour: string; // the unit's colour on the map
+  notesHidden: boolean;
+  onToggleNotes: () => void;
 }
 
 function element<K extends keyof HTMLElementTagNameMap>(tag: K, className = "", text?: string): HTMLElementTagNameMap[K] {
@@ -148,13 +151,22 @@ export function cardContent(unit: UnitView, context: CardContext): HTMLElement[]
     parts.push(wrap);
   }
   parts.push(list);
+  const notes: string[] = [];
   for (const note of context.breaks) {
-    if (spansBreak(base, comparison, [note])) parts.push(element("p", "card-warning", t(lang, "break_warning", { note: note[lang] })));
+    if (spansBreak(base, comparison, [note])) notes.push(t(lang, "break_warning", { note: note[lang] }));
   }
   const unitBreaks = table.unitBreaks(unit.unitId, Math.min(base, comparison), Math.max(base, comparison));
   if (unitBreaks.length > 0 && hasBreak(table, unit.unitId, state)) {
     const key = spec.scope === "italy" ? "unit_break_warning_italy" : "unit_break_warning";
-    parts.push(element("p", "card-warning", t(lang, key, { years: unitBreaks.join(", ") })));
+    notes.push(t(lang, key, { years: unitBreaks.join(", ") }));
+  }
+  if (notes.length > 0) {
+    const toggle = element("button", "notes-toggle", toggleLabel(lang, context.notesHidden, notes.length));
+    toggle.type = "button";
+    toggle.setAttribute("aria-expanded", String(!context.notesHidden));
+    toggle.addEventListener("click", context.onToggleNotes);
+    parts.push(toggle);
+    if (!context.notesHidden) parts.push(...notes.map((note) => element("p", "card-warning", note)));
   }
   return parts;
 }

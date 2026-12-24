@@ -165,5 +165,8 @@
   "unit_break_warning_italy": "ISTAT's statistical adjustments (census and registry) changed this area by 1% or more in a year (in the year to 1 January {years}).",
   "break_card_note": "Some areas have a break in their series within the period: part of their change is a revision of the count, not people. Their card says which years.",
   "break_dots_note": "Dotted areas have a break in their series within the period: part of the change is a revision of the count, not people.",
-  "legend_break": "series break"
+  "legend_break": "series break",
+  "notes_hide": "Hide notes",
+  "notes_show": "Show {count} notes",
+  "notes_show_one": "Show 1 note"
 }
