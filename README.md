@@ -1,5 +1,7 @@
 # popmap
 
+> **This map has moved.** It now lives in [my portfolio repository](https://github.com/LucaFior01/lucafior01.github.io/tree/main/popmap), with its full history. This repository stays for its old pull requests and is no longer updated. The map itself is at the same address: https://lucafior01.github.io/popmap/
+
 An interactive, bilingual (English and Italian) map of how population changed: one map of the world that gains detail as you zoom in, from three sources:
 
 - **World**: every country, 1950 to today, from the UN's World Population Prospects.
@@ -62,11 +64,7 @@ Any view can be embedded: copy the address bar (years, measure, map type and vie
 
 ### Publishing
 
-Three GitHub Actions workflows in `.github/workflows/`:
-
-- `ci.yml`: lint, type checks and tests on every push.
-- `pages.yml`: builds the site from the committed `site/data/` and publishes it on GitHub Pages on every push to `main`. One-time setup: Settings → Pages → Source: GitHub Actions.
-- `pipeline.yml`: monthly, runs the pipeline for every map. If ISTAT, Eurostat, the UN, GISCO or Natural Earth published a new or revised population or boundary file, it opens a pull request with the new data. One-time setup: Settings → Actions → General → allow GitHub Actions to create pull requests.
+The map is published, and its data refreshed every month, from the portfolio repository.
 
 ## Data sources and licences
 
